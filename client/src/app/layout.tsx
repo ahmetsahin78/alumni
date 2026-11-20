@@ -1,10 +1,19 @@
 import type { Metadata } from "next";
+import { DM_Sans } from "next/font/google";
 import Navbar from "@/components/Navbar";
 import "@/styles/globals.css";
 
+const dmSans = DM_Sans({
+  subsets: ["latin", "latin-ext"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-dm-sans",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "Alumni Tracking System | İstanbul Üniversitesi Mezun Takip Sistemi",
-  description: "Üniversite mezunları ve öğrencileri arasında güçlü, ömür boyu süren bağlantılar kuran modern kariyer ve mezun ağı.",
+  title: "AlumniTrack — İstanbul Üniversitesi Mezun Ağı",
+  description: "Beyazıt'tan çıkan her yol burada kesişir: mezun dizini, mentorluk, iş ilanları ve etkinlikler.",
+  icons: { icon: "/mark.svg" },
 };
 
 export default function RootLayout({
@@ -13,15 +22,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="tr" suppressHydrationWarning>
-      <body className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased selection:bg-blue-500 selection:text-white">
-        <Navbar />
-        <main className="flex-1">{children}</main>
-        <footer className="border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/50 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-          <div className="max-w-7xl mx-auto px-4">
-            <p>© {new Date().getFullYear()} Alumni Tracking System — Mezun Takip ve Kariyer Ağı Platformu.</p>
+    <html lang="tr" className={dmSans.variable} suppressHydrationWarning>
+      <body className="min-h-screen bg-ground font-sans text-ink">
+        <div className="flex min-h-screen flex-col lg:flex-row">
+          <Navbar />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <main className="mx-auto w-full max-w-[1280px] flex-1 px-8 py-9 max-sm:px-4 max-sm:py-6">{children}</main>
+            <footer className="mx-auto w-full max-w-[1280px] px-8 pb-8 text-[13px] text-muted max-sm:px-4">
+              AlumniTrack · İstanbul Üniversitesi Mezun Ağı · Beyazıt&apos;tan çıkan her yol burada kesişir.
+            </footer>
           </div>
-        </footer>
+        </div>
       </body>
     </html>
   );

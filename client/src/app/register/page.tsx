@@ -3,8 +3,31 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { GraduationCap, Lock, Mail, User, Building2, Calendar, ArrowRight, AlertCircle } from "lucide-react";
+import Mark from "@/components/Mark";
 import { api } from "@/lib/api";
+
+type FieldErrors = Record<string, string>;
+
+const DEPARTMENTS = [
+  { value: "Bilgisayar Mühendisliği", label: "Bilgisayar Mühendisliği" },
+  { value: "Elektrik-Elektronik Mühendisliği", label: "Elektrik-Elektronik Müh." },
+  { value: "İktisat", label: "İktisat" },
+  { value: "İşletme", label: "İşletme" },
+  { value: "Hukuk", label: "Hukuk" },
+  { value: "Matematik", label: "Matematik" },
+  { value: "Tıp", label: "Tıp" },
+];
+
+const ROLES = [
+  { value: "ALUMNI" as const, label: "Mezunum" },
+  { value: "STUDENT" as const, label: "Öğrenciyim" },
+];
+
+/** Alanın altındaki açıklama ve hata id'lerini aria-describedby için birleştirir. */
+function describedBy(...ids: (string | false | undefined)[]) {
+  const list = ids.filter(Boolean).join(" ");
+  return list || undefined;
+}
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -17,11 +40,13 @@ export default function RegisterPage() {
   const [graduationYear, setGraduationYear] = useState("2022");
   const [headline, setHeadline] = useState("");
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(false);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setFieldErrors({});
     setLoading(true);
 
     try {
@@ -42,201 +67,221 @@ export default function RegisterPage() {
         router.push("/alumni");
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || "Kayıt sırasında bir hata oluştu.");
+      const data = err.response?.data;
+      if (data?.fields && typeof data.fields === "object") setFieldErrors(data.fields);
+      setError(data?.message || "Hesap oluşturulamadı. Bilgilerini kontrol edip tekrar dene.");
     } finally {
       setLoading(false);
     }
   };
 
-  return (
-    <div className="min-h-[85vh] flex items-center justify-center px-4 py-12">
-      <div className="max-w-lg w-full p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl space-y-6">
-        <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-2xl bg-blue-600 flex items-center justify-center text-white mx-auto shadow-lg shadow-blue-500/25">
-            <GraduationCap className="w-7 h-7" />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Mezun & Öğrenci Ağına Katılın
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            İstanbul Üniversitesi Kariyer & Mezun Platformu
-          </p>
-        </div>
+  const fe = (name: string) =>
+    fieldErrors[name] ? (
+      <p id={`${name}-error`} className="field-error">
+        {fieldErrors[name]}
+      </p>
+    ) : null;
+  const errId = (name: string) => (fieldErrors[name] ? `${name}-error` : undefined);
 
-        {/* Role Selector Tabs */}
-        <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">
-          <button
-            type="button"
-            onClick={() => setRole("ALUMNI")}
-            className={`py-2 rounded-xl transition-all ${
-              role === "ALUMNI"
-                ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-white shadow-sm"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-            }`}
-          >
-            🎓 Mezunum
-          </button>
-          <button
-            type="button"
-            onClick={() => setRole("STUDENT")}
-            className={`py-2 rounded-xl transition-all ${
-              role === "STUDENT"
-                ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-white shadow-sm"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-            }`}
-          >
-            🎒 Mevcut Öğrenciyim
-          </button>
-        </div>
+  return (
+    <div className="mx-auto mt-8 w-full max-w-[400px]">
+      <div className="mb-6 flex items-center justify-center gap-2.5">
+        <Mark size={28} />
+        <span className="text-[17px] font-semibold text-ink">AlumniTrack</span>
+      </div>
+
+      <div className="card card-pad">
+        <h1 className="text-[26px] font-bold leading-tight text-ink">Hesap oluştur</h1>
+        <p className="mt-1 text-sm text-muted">Mezun oldun, ağdan çıkmadın.</p>
 
         {error && (
-          <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
+          <div role="alert" className="alert alert-error mt-5">
+            {error}
           </div>
         )}
 
-        <form onSubmit={handleRegister} className="space-y-4">
+        <form onSubmit={handleRegister} className="mt-5 space-y-4">
+          <fieldset>
+            <legend className="label">Hesap türü</legend>
+            <div className="grid grid-cols-2 gap-1 rounded-control border border-control bg-surface p-1">
+              {ROLES.map((r) => {
+                const active = role === r.value;
+                return (
+                  <label
+                    key={r.value}
+                    className={`flex h-7 cursor-pointer items-center justify-center rounded-[4px] text-sm transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
+                      active ? "bg-accent-soft font-medium text-accent-ink" : "text-muted hover:text-ink"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="role"
+                      value={r.value}
+                      checked={active}
+                      onChange={() => setRole(r.value)}
+                      className="sr-only"
+                    />
+                    {r.label}
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="firstName" className="label">
                 Ad
               </label>
-              <div className="relative">
-                <User className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  required
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
-                  placeholder="Ahmet"
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                />
-              </div>
+              <input
+                id="firstName"
+                type="text"
+                required
+                autoComplete="given-name"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                placeholder="Ahmet"
+                className="input"
+                aria-invalid={Boolean(fieldErrors.firstName)}
+                aria-describedby={errId("firstName")}
+              />
+              {fe("firstName")}
             </div>
-
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="lastName" className="label">
                 Soyad
               </label>
               <input
+                id="lastName"
                 type="text"
                 required
+                autoComplete="family-name"
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
                 placeholder="Yılmaz"
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                className="input"
+                aria-invalid={Boolean(fieldErrors.lastName)}
+                aria-describedby={errId("lastName")}
               />
+              {fe("lastName")}
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              E-Posta Adresi
-            </label>
-            <div className="relative">
-              <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="ahmet@example.com"
-                className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Şifre (En az 6 karakter)
-            </label>
-            <div className="relative">
-              <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Bölüm
-              </label>
-              <div className="relative">
-                <Building2 className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <select
-                  value={department}
-                  onChange={(e) => setDepartment(e.target.value)}
-                  className="w-full pl-9 pr-2 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                >
-                  <option value="Bilgisayar Mühendisliği">Bilgisayar Mühendisliği</option>
-                  <option value="Elektrik-Elektronik Mühendisliği">Elektrik-Elektronik Müh.</option>
-                  <option value="İktisat">İktisat</option>
-                  <option value="İşletme">İşletme</option>
-                  <option value="Hukuk">Hukuk</option>
-                  <option value="Matematik">Matematik</option>
-                  <option value="Tıp">Tıp</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                {role === "ALUMNI" ? "Mezuniyet Yılı" : "Hedef Mezuniyet"}
-              </label>
-              <div className="relative">
-                <Calendar className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="number"
-                  required
-                  min={1970}
-                  max={2035}
-                  value={graduationYear}
-                  onChange={(e) => setGraduationYear(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Başlık / Mevcut Pozisyon (Opsiyonel)
+            <label htmlFor="email" className="label">
+              E-posta
             </label>
             <input
+              id="email"
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="ahmet@example.com"
+              className="input"
+              aria-invalid={Boolean(fieldErrors.email)}
+              aria-describedby={errId("email")}
+            />
+            {fe("email")}
+          </div>
+
+          <div>
+            <label htmlFor="password" className="label">
+              Şifre
+            </label>
+            <input
+              id="password"
+              type="password"
+              required
+              minLength={6}
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="input"
+              aria-invalid={Boolean(fieldErrors.password)}
+              aria-describedby={describedBy("password-hint", errId("password"))}
+            />
+            <p id="password-hint" className="hint">
+              En az 6 karakter.
+            </p>
+            {fe("password")}
+          </div>
+
+          <div className="grid grid-cols-[1fr_120px] gap-3">
+            <div className="min-w-0">
+              <label htmlFor="department" className="label">
+                Bölüm
+              </label>
+              <select
+                id="department"
+                value={department}
+                onChange={(e) => setDepartment(e.target.value)}
+                className="input pr-8"
+                aria-invalid={Boolean(fieldErrors.department)}
+                aria-describedby={errId("department")}
+              >
+                {DEPARTMENTS.map((d) => (
+                  <option key={d.value} value={d.value}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
+              {fe("department")}
+            </div>
+            <div>
+              <label htmlFor="graduationYear" className="label">
+                {role === "ALUMNI" ? "Mezuniyet yılı" : "Hedef mezuniyet"}
+              </label>
+              <input
+                id="graduationYear"
+                type="number"
+                required
+                min={1970}
+                max={2035}
+                inputMode="numeric"
+                value={graduationYear}
+                onChange={(e) => setGraduationYear(e.target.value)}
+                className="input tabular-nums"
+                aria-invalid={Boolean(fieldErrors.graduationYear)}
+                aria-describedby={errId("graduationYear")}
+              />
+              {fe("graduationYear")}
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="headline" className="label">
+              Unvan veya pozisyon <span className="font-normal text-muted">(isteğe bağlı)</span>
+            </label>
+            <input
+              id="headline"
               type="text"
               value={headline}
               onChange={(e) => setHeadline(e.target.value)}
-              placeholder="Örn: Frontend Developer @ Trendyol"
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
+              placeholder="Frontend Developer, Trendyol"
+              className="input"
+              aria-invalid={Boolean(fieldErrors.headline)}
+              aria-describedby={describedBy("headline-hint", errId("headline"))}
             />
+            <p id="headline-hint" className="hint">
+              Boş bırakırsan bölümün ve durumun yazılır.
+            </p>
+            {fe("headline")}
           </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-xs shadow-md shadow-blue-500/20 flex items-center justify-center gap-2 transition-all"
-          >
-            {loading ? "Hesap oluşturuluyor..." : "Kayıt Ol ve Katıl"}
-            <ArrowRight className="w-4 h-4" />
+          <button type="submit" disabled={loading} className="btn-primary w-full">
+            {loading ? "Hesap oluşturuluyor…" : "Hesap oluştur"}
           </button>
         </form>
-
-        <p className="text-center text-xs text-slate-500 dark:text-slate-400">
-          Zaten hesabınız var mı?{" "}
-          <Link href="/login" className="text-blue-600 hover:underline font-semibold">
-            Giriş Yapın
-          </Link>
-        </p>
       </div>
+
+      <p className="mt-5 text-center text-sm text-muted">
+        Zaten hesabın var mı?{" "}
+        <Link href="/login" className="font-medium text-accent hover:underline">
+          Giriş yap
+        </Link>
+      </p>
     </div>
   );
 }

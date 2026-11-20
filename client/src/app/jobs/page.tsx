@@ -1,17 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { 
-  Briefcase, 
-  MapPin, 
-  Search, 
-  Plus, 
-  ExternalLink, 
-  Building2, 
-  Clock, 
-  CheckCircle,
-  X
-} from "lucide-react";
+import { ExternalLink, Plus, Search, X } from "lucide-react";
 import { api } from "@/lib/api";
 
 const MOCK_JOBS = [
@@ -29,6 +19,7 @@ const MOCK_JOBS = [
     author: {
       profile: { firstName: "Ahmet", lastName: "Yılmaz" },
     },
+    _count: { applications: 14 },
     createdAt: "2026-09-20T10:00:00Z",
   },
   {
@@ -45,6 +36,7 @@ const MOCK_JOBS = [
     author: {
       profile: { firstName: "Elif", lastName: "Aydın" },
     },
+    _count: { applications: 31 },
     createdAt: "2026-09-22T14:30:00Z",
   },
   {
@@ -61,26 +53,64 @@ const MOCK_JOBS = [
     author: {
       profile: { firstName: "Zeynep", lastName: "Kaya" },
     },
+    _count: { applications: 6 },
     createdAt: "2026-09-24T09:15:00Z",
   },
 ];
+
+const TYPE_TABS = [
+  { value: "", label: "Tümü" },
+  { value: "FULL_TIME", label: "Tam zamanlı" },
+  { value: "INTERNSHIP", label: "Staj" },
+  { value: "REMOTE", label: "Uzaktan" },
+];
+
+const TYPE_LABELS: Record<string, string> = {
+  FULL_TIME: "Tam zamanlı",
+  PART_TIME: "Yarı zamanlı",
+  INTERNSHIP: "Staj",
+  REMOTE: "Uzaktan",
+  CONTRACT: "Sözleşmeli",
+};
+
+const EMPTY_JOB = {
+  title: "",
+  company: "",
+  location: "İstanbul",
+  type: "FULL_TIME",
+  industry: "Teknoloji",
+  description: "",
+  requirements: "",
+  applicationUrl: "",
+  salaryRange: "",
+};
+
+type FieldErrors = Partial<Record<keyof typeof EMPTY_JOB, string>>;
+
+/** API'nin İngilizce kural mesajlarını arayüz diline çevirir (ddd.md JobPosting kuralları). */
+function toTurkish(message: string): string {
+  if (/at most 120/i.test(message)) return "Başlık en fazla 120 karakter olabilir.";
+  if (/required/i.test(message)) return "Bu alan zorunlu.";
+  if (/must be a string/i.test(message)) return "Geçerli bir metin gir.";
+  return message;
+}
+
+function formatDate(value?: string) {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" });
+}
 
 export default function JobsPage() {
   const [jobs, setJobs] = useState<any[]>(MOCK_JOBS);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedType, setSelectedType] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [newJob, setNewJob] = useState({
-    title: "",
-    company: "",
-    location: "İstanbul",
-    type: "FULL_TIME",
-    industry: "Teknoloji",
-    description: "",
-    requirements: "",
-    applicationUrl: "",
-    salaryRange: "",
-  });
+  const [newJob, setNewJob] = useState(EMPTY_JOB);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const fetchJobs = async () => {
     try {
@@ -89,308 +119,454 @@ export default function JobsPage() {
         setJobs(res.data.data);
       }
     } catch {
-      // Fallback
+      // Fallback: mock ilanlar kalır
     }
   };
 
   useEffect(() => {
     fetchJobs();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchTerm, selectedType]);
+
+  useEffect(() => {
+    if (!isModalOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeModal();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isModalOpen]);
+
+  const openModal = () => {
+    setFieldErrors({});
+    setFormError(null);
+    setIsModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setIsModalOpen(false);
+    setFieldErrors({});
+    setFormError(null);
+  };
+
+  const addLocally = () => {
+    setJobs((prev) => [
+      { id: `job-${Date.now()}`, ...newJob, _count: { applications: 0 }, createdAt: new Date().toISOString() },
+      ...prev,
+    ]);
+  };
+
+  const finishCreate = () => {
+    setIsModalOpen(false);
+    setNewJob(EMPTY_JOB);
+    setFieldErrors({});
+    setFormError(null);
+  };
 
   const handleCreateJob = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitting(true);
+    setFieldErrors({});
+    setFormError(null);
     try {
       const res = await api.post("/jobs", newJob);
       if (res.data?.data) {
-        setJobs([res.data.data, ...jobs]);
+        setJobs((prev) => [res.data.data, ...prev]);
       } else {
-        setJobs([{ id: `job-${Date.now()}`, ...newJob, createdAt: new Date().toISOString() }, ...jobs]);
+        addLocally();
       }
-      setIsModalOpen(false);
-      setNewJob({
-        title: "",
-        company: "",
-        location: "İstanbul",
-        type: "FULL_TIME",
-        industry: "Teknoloji",
-        description: "",
-        requirements: "",
-        applicationUrl: "",
-        salaryRange: "",
-      });
-    } catch {
-      setJobs([{ id: `job-${Date.now()}`, ...newJob, createdAt: new Date().toISOString() }, ...jobs]);
-      setIsModalOpen(false);
+      finishCreate();
+    } catch (err: any) {
+      const fields = err?.response?.status === 400 ? err.response.data?.fields : null;
+      if (fields && typeof fields === "object") {
+        const mapped: FieldErrors = {};
+        for (const [key, msg] of Object.entries(fields)) {
+          mapped[key as keyof FieldErrors] = toTurkish(String(msg));
+        }
+        setFieldErrors(mapped);
+        setFormError("İlan yayınlanmadı. İşaretli alanları düzeltip tekrar dene.");
+      } else {
+        // Sunucuya ulaşılamadı: demo için ilanı yerelde ekle
+        addLocally();
+        finishCreate();
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const filteredJobs = jobs.filter((j) => {
+    const q = searchTerm.toLowerCase();
     const matchesSearch =
       !searchTerm ||
-      j.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      j.company.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      j.description.toLowerCase().includes(searchTerm.toLowerCase());
+      (j.title || "").toLowerCase().includes(q) ||
+      (j.company || "").toLowerCase().includes(q) ||
+      (j.description || "").toLowerCase().includes(q);
     const matchesType = !selectedType || j.type === selectedType;
     return matchesSearch && matchesType;
   });
 
+  const errorId = (name: keyof FieldErrors) => (fieldErrors[name] ? `job-${name}-error` : undefined);
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            İş & Staj Portalı
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-            Mezun ağımız tarafından paylaşılan özel kariyer ve staj ilanları
-          </p>
+    <div>
+      <header className="page-head">
+        <div>
+          <h1 className="page-title">İş ilanları</h1>
+          <p className="page-sub">Mezunlarımızın paylaştığı iş ve staj ilanları. Sana uyanı bul, doğrudan başvur.</p>
         </div>
-
-        <button
-          onClick={() => setIsModalOpen(true)}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-md shadow-blue-500/20 transition-all self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" /> Yeni İlan Paylaş
+        <button type="button" onClick={openModal} className="btn-primary">
+          <Plus size={16} strokeWidth={1.6} aria-hidden="true" /> İlan yayınla
         </button>
-      </div>
+      </header>
 
-      {/* Filter Bar */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Pozisyon, şirket veya anahtar kelime..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none shadow-sm"
-          />
-        </div>
+      <section aria-labelledby="jobs-list-title">
+        <h2 id="jobs-list-title" className="sr-only">
+          İlan listesi
+        </h2>
 
-        <div className="flex gap-2">
-          {["", "FULL_TIME", "INTERNSHIP", "REMOTE"].map((type) => {
-            const label =
-              type === "" ? "Tümü" : type === "FULL_TIME" ? "Tam Zamanlı" : type === "INTERNSHIP" ? "Staj" : "Uzaktan";
+        <div className="tabs" role="tablist" aria-label="İlan türü">
+          {TYPE_TABS.map((t) => {
+            const active = selectedType === t.value;
             return (
               <button
-                key={type}
-                onClick={() => setSelectedType(type)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-medium transition-all ${
-                  selectedType === type
-                    ? "bg-blue-600 text-white shadow-sm"
-                    : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-                }`}
+                key={t.value || "all"}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSelectedType(t.value)}
+                className={`tab ${active ? "tab-active" : ""}`}
               >
-                {label}
+                {t.label}
               </button>
             );
           })}
         </div>
-      </div>
 
-      {/* Jobs List */}
-      <div className="space-y-4">
-        {filteredJobs.map((job) => (
+        <div className="my-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="relative w-full sm:w-80">
+            <Search
+              size={16}
+              strokeWidth={1.6}
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+            />
+            <label htmlFor="job-search" className="sr-only">
+              İlanlarda ara
+            </label>
+            <input
+              id="job-search"
+              type="search"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Pozisyon, şirket veya anahtar kelime"
+              className="input pl-9"
+            />
+          </div>
+          <p className="text-sm text-muted tabular-nums" aria-live="polite">
+            {filteredJobs.length} ilan
+          </p>
+        </div>
+
+        <div className="card overflow-hidden">
+          {filteredJobs.length === 0 ? (
+            <div className="card-pad flex flex-col items-start gap-3">
+              <p className="text-sm text-ink">
+                {jobs.length === 0 ? "Henüz ilan yok. İlk ilanı sen yayınla." : "Bu aramaya uyan ilan yok."}
+              </p>
+              {jobs.length === 0 ? (
+                <button type="button" onClick={openModal} className="btn-secondary btn-sm">
+                  İlan yayınla
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchTerm("");
+                    setSelectedType("");
+                  }}
+                  className="btn-secondary btn-sm"
+                >
+                  Filtreleri temizle
+                </button>
+              )}
+            </div>
+          ) : (
+            <table className="table">
+              <thead>
+                <tr>
+                  <th scope="col">İlan</th>
+                  <th scope="col" className="max-md:hidden">
+                    Tür
+                  </th>
+                  <th scope="col" className="max-lg:hidden">
+                    Sektör
+                  </th>
+                  <th scope="col" className="max-md:hidden">
+                    Tarih
+                  </th>
+                  <th scope="col" className="num max-sm:hidden">
+                    Başvuru
+                  </th>
+                  <th scope="col" className="text-right">
+                    <span className="sr-only">İşlem</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredJobs.map((job) => {
+                  const typeLabel = TYPE_LABELS[job.type] || job.type || "—";
+                  const applicants = job._count?.applications;
+                  return (
+                    <tr key={job.id}>
+                      <td className="py-3">
+                        <div className="font-semibold text-ink">{job.title}</div>
+                        <div className="mt-0.5 text-[13px] text-muted">
+                          {job.company}
+                          {job.location ? ` · ${job.location}` : ""}
+                        </div>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px] text-muted md:hidden">
+                          <span className="pill-accent">{typeLabel}</span>
+                          <span>{formatDate(job.createdAt)}</span>
+                          {typeof applicants === "number" && (
+                            <span className="tabular-nums sm:hidden">{applicants} başvuru</span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="max-md:hidden">
+                        <span className="pill-accent">{typeLabel}</span>
+                      </td>
+                      <td className="text-muted max-lg:hidden">{job.industry || "—"}</td>
+                      <td className="whitespace-nowrap text-muted tabular-nums max-md:hidden">
+                        {formatDate(job.createdAt)}
+                      </td>
+                      <td className="num max-sm:hidden">{typeof applicants === "number" ? applicants : "—"}</td>
+                      <td className="text-right">
+                        {job.applicationUrl ? (
+                          <a
+                            href={job.applicationUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn-secondary btn-sm"
+                            aria-label={`${job.title} ilanına başvur (yeni sekmede açılır)`}
+                          >
+                            Başvur <ExternalLink size={16} strokeWidth={1.6} aria-hidden="true" />
+                          </a>
+                        ) : (
+                          <span className="text-[13px] text-muted">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </section>
+
+      {isModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) closeModal();
+          }}
+        >
           <div
-            key={job.id}
-            className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md hover:border-blue-500/40 transition-all flex flex-col md:flex-row md:items-center justify-between gap-6"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="job-form-title"
+            className="card card-pad max-h-[90vh] w-full max-w-xl overflow-y-auto"
           >
-            <div className="space-y-3 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold tracking-wide uppercase bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                  {job.type === "FULL_TIME" ? "Tam Zamanlı" : job.type === "INTERNSHIP" ? "Staj" : "Uzaktan"}
-                </span>
-                <span className="px-2.5 py-1 rounded-lg text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                  {job.industry}
-                </span>
+            <div className="mb-5 flex items-start justify-between gap-4">
+              <div>
+                <h2 id="job-form-title" className="section-title">
+                  Yeni ilan yayınla
+                </h2>
+                <p className="mt-1 text-[13px] text-muted">Başlık ve şirket zorunlu, diğer alanlar isteğe bağlı.</p>
+              </div>
+              <button type="button" onClick={closeModal} className="btn-ghost btn-sm" aria-label="Kapat">
+                <X size={16} strokeWidth={1.6} aria-hidden="true" />
+              </button>
+            </div>
+
+            {formError && (
+              <div className="alert alert-error mb-4" role="alert">
+                {formError}
+              </div>
+            )}
+
+            <form onSubmit={handleCreateJob} className="space-y-4">
+              <div>
+                <label htmlFor="job-title" className="label">
+                  Pozisyon başlığı
+                </label>
+                <input
+                  id="job-title"
+                  type="text"
+                  required
+                  maxLength={120}
+                  aria-describedby={["job-title-hint", errorId("title")].filter(Boolean).join(" ")}
+                  aria-invalid={!!fieldErrors.title}
+                  value={newJob.title}
+                  onChange={(e) => setNewJob({ ...newJob, title: e.target.value })}
+                  placeholder="Örn. Frontend Developer"
+                  className="input"
+                />
+                <p id="job-title-hint" className="hint">
+                  En fazla 120 karakter
+                </p>
+                {fieldErrors.title && (
+                  <p id="job-title-error" className="field-error">
+                    {fieldErrors.title}
+                  </p>
+                )}
               </div>
 
-              <div>
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                  {job.title}
-                </h3>
-                <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400 mt-1 flex-wrap">
-                  <span className="flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
-                    <Building2 className="w-3.5 h-3.5 text-blue-600" /> {job.company}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5" /> {job.location}
-                  </span>
-                  {job.salaryRange && (
-                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                      💰 {job.salaryRange}
-                    </span>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="job-company" className="label">
+                    Şirket
+                  </label>
+                  <input
+                    id="job-company"
+                    type="text"
+                    required
+                    aria-describedby={errorId("company")}
+                    aria-invalid={!!fieldErrors.company}
+                    value={newJob.company}
+                    onChange={(e) => setNewJob({ ...newJob, company: e.target.value })}
+                    placeholder="Örn. Trendyol"
+                    className="input"
+                  />
+                  {fieldErrors.company && (
+                    <p id="job-company-error" className="field-error">
+                      {fieldErrors.company}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label htmlFor="job-location" className="label">
+                    Şehir (isteğe bağlı)
+                  </label>
+                  <input
+                    id="job-location"
+                    type="text"
+                    aria-describedby={errorId("location")}
+                    aria-invalid={!!fieldErrors.location}
+                    value={newJob.location}
+                    onChange={(e) => setNewJob({ ...newJob, location: e.target.value })}
+                    placeholder="İstanbul (Hibrit)"
+                    className="input"
+                  />
+                  {fieldErrors.location && (
+                    <p id="job-location-error" className="field-error">
+                      {fieldErrors.location}
+                    </p>
                   )}
                 </div>
               </div>
 
-              <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
-                {job.description}
-              </p>
-
-              {job.requirements && (
-                <div className="text-xs text-slate-500 dark:text-slate-400">
-                  <strong>Aranan Nitelikler:</strong> {job.requirements}
-                </div>
-              )}
-            </div>
-
-            <div className="flex md:flex-col items-center justify-between md:justify-center gap-3 shrink-0 pt-4 md:pt-0 border-t md:border-t-0 border-slate-100 dark:border-slate-800">
-              <span className="text-[11px] text-slate-400">
-                {new Date(job.createdAt).toLocaleDateString("tr-TR")}
-              </span>
-              <a
-                href={job.applicationUrl || "#"}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-md shadow-blue-500/20 transition-all"
-              >
-                Başvur <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* New Job Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-xl w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                Yeni Kariyer / Staj İlanı Paylaş
-              </h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateJob} className="space-y-3.5 text-xs">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Pozisyon Başlığı
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newJob.title}
-                    onChange={(e) => setNewJob({ ...newJob, title: e.target.value })}
-                    placeholder="Örn: Frontend Developer"
-                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Şirket Adı
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newJob.company}
-                    onChange={(e) => setNewJob({ ...newJob, company: e.target.value })}
-                    placeholder="Örn: Trendyol"
-                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Çalışma Şekli
+                  <label htmlFor="job-type" className="label">
+                    Çalışma şekli
                   </label>
                   <select
+                    id="job-type"
                     value={newJob.type}
                     onChange={(e) => setNewJob({ ...newJob, type: e.target.value })}
-                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                    className="input"
                   >
-                    <option value="FULL_TIME">Tam Zamanlı</option>
+                    <option value="FULL_TIME">Tam zamanlı</option>
                     <option value="INTERNSHIP">Staj</option>
                     <option value="REMOTE">Uzaktan</option>
-                    <option value="PART_TIME">Yarı Zamanlı</option>
+                    <option value="PART_TIME">Yarı zamanlı</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Konum
+                  <label htmlFor="job-industry" className="label">
+                    Sektör
                   </label>
                   <input
+                    id="job-industry"
                     type="text"
-                    value={newJob.location}
-                    onChange={(e) => setNewJob({ ...newJob, location: e.target.value })}
-                    placeholder="İstanbul (Hibrit)"
-                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                    value={newJob.industry}
+                    onChange={(e) => setNewJob({ ...newJob, industry: e.target.value })}
+                    placeholder="Teknoloji"
+                    className="input"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Maaş / Ücret Bilgisi
+                  <label htmlFor="job-salary" className="label">
+                    Ücret
                   </label>
                   <input
+                    id="job-salary"
                     type="text"
                     value={newJob.salaryRange}
                     onChange={(e) => setNewJob({ ...newJob, salaryRange: e.target.value })}
-                    placeholder="Opsiyonel"
-                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                    placeholder="İsteğe bağlı"
+                    className="input"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Açıklama & Sorumluluklar
+                <label htmlFor="job-description" className="label">
+                  Açıklama (isteğe bağlı)
                 </label>
                 <textarea
-                  required
+                  id="job-description"
                   rows={3}
+                  aria-describedby={errorId("description")}
+                  aria-invalid={!!fieldErrors.description}
                   value={newJob.description}
                   onChange={(e) => setNewJob({ ...newJob, description: e.target.value })}
-                  placeholder="İşin detayları..."
-                  className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  placeholder="İşin detayları, sorumluluklar"
+                  className="input"
                 />
+                {fieldErrors.description && (
+                  <p id="job-description-error" className="field-error">
+                    {fieldErrors.description}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Aranan Yetenekler / Nitelikler
+                <label htmlFor="job-requirements" className="label">
+                  Aranan nitelikler
                 </label>
                 <input
+                  id="job-requirements"
                   type="text"
                   value={newJob.requirements}
                   onChange={(e) => setNewJob({ ...newJob, requirements: e.target.value })}
-                  placeholder="Örn: React, Tailwind, Git..."
-                  className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  placeholder="Örn. React, Tailwind, Git"
+                  className="input"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Başvuru Bağlantısı (URL)
+                <label htmlFor="job-url" className="label">
+                  Başvuru bağlantısı
                 </label>
                 <input
+                  id="job-url"
                   type="url"
                   value={newJob.applicationUrl}
                   onChange={(e) => setNewJob({ ...newJob, applicationUrl: e.target.value })}
-                  placeholder="https://..."
-                  className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  placeholder="https://"
+                  className="input"
                 />
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
+                <button type="button" onClick={closeModal} className="btn-ghost">
                   Vazgeç
                 </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-md shadow-blue-500/20"
-                >
-                  İlanı Yayınla
+                <button type="submit" className="btn-primary" disabled={submitting}>
+                  {submitting ? "Yayınlanıyor…" : "İlanı yayınla"}
                 </button>
               </div>
             </form>

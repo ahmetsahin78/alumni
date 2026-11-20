@@ -2,17 +2,62 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8">
-  <title>Hakkında — Alumni Tracking System</title>
-  <style>
-    body { font-family: system-ui, sans-serif; background: #0b0f19; color: #fff; padding: 3rem; text-align: center; }
-    h1 { color: #60a5fa; margin-bottom: 1rem; }
-    p { color: #94a3b8; max-width: 600px; margin: 0 auto 1.5rem auto; line-height: 1.6; }
-    a { color: #3b82f6; text-decoration: none; font-weight: bold; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hakkında · AlumniTrack</title>
+  <link rel="icon" href="/brand/mark.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
-  <h1>🎓 Alumni Tracking System Hakkında</h1>
-  <p>Bu proje, İstanbul Üniversitesi Web Programlama dersi kapsamında In-Memory RESTful mimari ve OpenAPI/Swagger standartlarına uygun olarak geliştirilmiştir.</p>
-  <a href="/">← Ana Sayfaya Dön</a>
+  <div class="shell">
+    <aside class="sidebar">
+      <div>
+        <a href="/index.html" class="wordmark"><img src="/brand/mark.svg" alt="" width="26" height="26"><span><b>AlumniTrack</b><small>İstanbul Üniversitesi Mezun Ağı</small></span></a>
+        <nav class="nav" aria-label="Ana menü">
+          <div class="nav-group"><p>Yönetim</p><ul>
+            <li><a href="/index.html">Başlangıç</a></li>
+            <li><a href="/users">Kullanıcılar</a></li>
+            <li><a href="/announcements">Duyurular</a></li>
+          </ul></div>
+          <div class="nav-group"><p>Geliştirici</p><ul>
+            <li><a href="/api/swagger">API dokümanı</a></li>
+            <li><a href="/api/health">Sunucu sağlığı</a></li>
+            <li><a href="/about" aria-current="page">Hakkında</a></li>
+          </ul></div>
+        </nav>
+      </div>
+      <p class="sidebar-foot">MVC görünüm katmanı · Express</p>
+    </aside>
+
+    <header class="mobilebar">
+      <a href="/index.html" class="wordmark"><img src="/brand/mark.svg" alt="" width="26" height="26"><span><b>AlumniTrack</b></span></a>
+      <a href="/users" class="btn btn-secondary btn-sm">Kullanıcılar</a>
+    </header>
+
+    <div class="content">
+      <main class="main">
+        <article class="prose">
+          <h1 class="page-title">AlumniTrack hakkında</h1>
+          <p class="page-sub" style="margin-bottom:24px">Beyazıt'tan çıkan her yol burada kesişir.</p>
+
+          <p>AlumniTrack, İstanbul Üniversitesi mezunlarını, öğrencilerini ve akademisyenlerini tek bir ağda buluşturan bir mezun takip ve kariyer platformudur. Mezun dizini, mentorluk, iş ilanları, başvurular, etkinlikler ve duyurular aynı sistemde çalışır.</p>
+
+          <h2>Ders</h2>
+          <p>İstanbul Üniversitesi, Web Programlama dersi kapsamında geliştirildi. Proje haftalık görevlerle büyüdü: REST API, MVC mimarisi, PostgreSQL ve Prisma, iş ilanı ve başvuru ilişkileri, middleware hattı ve bu haftaki tasarım sistemi.</p>
+
+          <h2>Teknoloji</h2>
+          <p>Sunucu: Node.js, Express, TypeScript, Prisma ve PostgreSQL. İstemci: Next.js 14 ve Tailwind CSS. Tasarım kuralları depodaki <code>DESIGN.md</code>, marka kılavuzu <code>brand.md</code> dosyasında.</p>
+
+          <div class="actions" style="margin-top:24px">
+            <a href="/users" class="btn btn-primary">Kullanıcılara git</a>
+            <a href="/api/swagger" class="btn btn-secondary">API dokümanı</a>
+          </div>
+        </article>
+      </main>
+      <footer class="footer">AlumniTrack · İstanbul Üniversitesi Mezun Ağı · Beyazıt'tan çıkan her yol burada kesişir.</footer>
+    </div>
+  </div>
 </body>
 </html>

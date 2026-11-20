@@ -3,206 +3,109 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Alumni Tracking API — Sunucu Paneli</title>
-  <style>
-    :root {
-      --primary: #2563eb;
-      --primary-dark: #1d4ed8;
-      --bg: #0b0f19;
-      --card-bg: #151d30;
-      --border: #233152;
-      --text: #f8fafc;
-      --text-muted: #94a3b8;
-      --success: #10b981;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-    body {
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 2rem 1rem;
-    }
-    .container {
-      max-width: 800px;
-      width: 100%;
-      background: var(--card-bg);
-      border: 1px solid var(--border);
-      border-radius: 24px;
-      padding: 2.5rem;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
-    }
-    .header {
-      text-align: center;
-      margin-bottom: 2rem;
-    }
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: rgba(16, 185, 129, 0.15);
-      border: 1px solid rgba(16, 185, 129, 0.3);
-      color: var(--success);
-      font-size: 0.8rem;
-      font-weight: 600;
-      margin-bottom: 1rem;
-    }
-    .badge-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--success);
-      animation: pulse 2s infinite;
-    }
-    @keyframes pulse {
-      0% { transform: scale(0.95); opacity: 0.8; }
-      50% { transform: scale(1.2); opacity: 1; }
-      100% { transform: scale(0.95); opacity: 0.8; }
-    }
-    h1 {
-      font-size: 2rem;
-      font-weight: 800;
-      margin-bottom: 0.5rem;
-      background: linear-gradient(to right, #60a5fa, #a78bfa);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-    p.subtitle {
-      color: var(--text-muted);
-      font-size: 0.95rem;
-      line-height: 1.5;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 1rem;
-      margin-top: 2rem;
-    }
-    .card {
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 1.25rem;
-      text-decoration: none;
-      color: inherit;
-      transition: all 0.2s ease;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
-    .card:hover {
-      border-color: var(--primary);
-      transform: translateY(-2px);
-      background: rgba(37, 99, 235, 0.08);
-    }
-    .card-title {
-      font-weight: 700;
-      font-size: 1rem;
-      margin-bottom: 0.35rem;
-      color: #fff;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .card-desc {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      line-height: 1.4;
-    }
-    .btn-swagger {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      width: 100%;
-      margin-top: 1.5rem;
-      padding: 1rem;
-      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
-      color: #fff;
-      font-weight: 700;
-      font-size: 0.95rem;
-      border-radius: 14px;
-      text-decoration: none;
-      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3);
-      transition: all 0.2s ease;
-    }
-    .btn-swagger:hover {
-      box-shadow: 0 12px 25px rgba(37, 99, 235, 0.45);
-      transform: translateY(-1px);
-    }
-    .footer {
-      margin-top: 2rem;
-      text-align: center;
-      font-size: 0.75rem;
-      color: var(--text-muted);
-    }
-  </style>
+  <title>Başlangıç · AlumniTrack</title>
+  <link rel="icon" href="/brand/mark.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
-  <div class="container">
-    <div class="header">
-      <div class="badge">
-        <span class="badge-dot"></span>
-        API Sunucusu Aktif & Çalışıyor
+  <div class="shell">
+    <aside class="sidebar">
+      <div>
+        <a href="/index.html" class="wordmark"><img src="/brand/mark.svg" alt="" width="26" height="26"><span><b>AlumniTrack</b><small>İstanbul Üniversitesi Mezun Ağı</small></span></a>
+        <nav class="nav" aria-label="Ana menü">
+          <div class="nav-group"><p>Yönetim</p><ul>
+            <li><a href="/index.html" aria-current="page">Başlangıç</a></li>
+            <li><a href="/users">Kullanıcılar</a></li>
+            <li><a href="/announcements">Duyurular</a></li>
+          </ul></div>
+          <div class="nav-group"><p>Geliştirici</p><ul>
+            <li><a href="/api/swagger">API dokümanı</a></li>
+            <li><a href="/api/health">Sunucu sağlığı</a></li>
+            <li><a href="/about">Hakkında</a></li>
+          </ul></div>
+        </nav>
       </div>
-      <h1>🎓 Alumni Tracking System API</h1>
-      <p class="subtitle">
-        İstanbul Üniversitesi — Web Programlama (Assoc. Prof. Dr. Emre Akadal)<br>
-        In-Memory RESTful CRUD Servisi & Dokümantasyon Merkezi
-      </p>
-    </div>
+      <p class="sidebar-foot">MVC görünüm katmanı · Express</p>
+    </aside>
 
-    <a href="/api/swagger" class="btn-swagger">
-      📖 Swagger / OpenAPI Etkileşimli Dokümantasyonu Aç
-    </a>
+    <header class="mobilebar">
+      <a href="/index.html" class="wordmark"><img src="/brand/mark.svg" alt="" width="26" height="26"><span><b>AlumniTrack</b></span></a>
+      <a href="/users" class="btn btn-secondary btn-sm">Kullanıcılar</a>
+    </header>
 
-    <div class="grid">
-      <a href="/users" class="card" style="border-color: #3b82f6; background: rgba(59, 130, 246, 0.08);">
-        <div>
-          <div class="card-title">👤 /users (HTML View)</div>
-          <div class="card-desc">Sınıf içi görev: MVC HTML Kullanıcı Yönetim Arayüzü (CRUD).</div>
+    <div class="content">
+      <main class="main">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">AlumniTrack sunucusu</h1>
+            <p class="page-sub">Mezun ağının API'si ve yönetim ekranları tek yerde.</p>
+          </div>
+          <a href="/api/swagger" class="btn btn-primary">API dokümanını aç</a>
         </div>
-      </a>
-      <a href="/announcements" class="card" style="border-color: #10b981; background: rgba(16, 185, 129, 0.08);">
-        <div>
-          <div class="card-title">📢 /announcements (View)</div>
-          <div class="card-desc">Ödev görevi: Duyuru Panosu ve Yönetim Arayüzü (Homework UI).</div>
-        </div>
-      </a>
-      <a href="/api/users" class="card">
-        <div>
-          <div class="card-title">👥 /api/users (JSON)</div>
-          <div class="card-desc">ApiUserController: RESTful JSON CRUD servisi.</div>
-        </div>
-      </a>
-      <a href="/api/announcements" class="card">
-        <div>
-          <div class="card-title">📰 /api/announcements</div>
-          <div class="card-desc">ApiAnnouncementController: RESTful Duyuru API.</div>
-        </div>
-      </a>
-      <a href="/api/health" class="card">
-        <div>
-          <div class="card-title">🩺 /api/health</div>
-          <div class="card-desc">Sistem ve sunucu sağlık durumu teşhisi.</div>
-        </div>
-      </a>
-      <a href="/api/alumni" class="card">
-        <div>
-          <div class="card-title">🎓 /api/alumni</div>
-          <div class="card-desc">Hafta 03 mezun listesi REST endpoint'i.</div>
-        </div>
-      </a>
-    </div>
 
-    <div class="footer">
-      © 2026 Alumni Tracking System — Web Programlama Hafta 04 (MVC Mimarisi)
+        <section class="card kpi-strip" aria-label="Sunucu durumu" id="health">
+          <div class="kpi"><p class="kpi-label">Durum</p><p class="kpi-value" id="h-status">—</p><p class="kpi-note">GET /api/health</p></div>
+          <div class="kpi"><p class="kpi-label">Çalışma süresi</p><p class="kpi-value" id="h-uptime">—</p><p class="kpi-note">son yeniden başlatmadan beri</p></div>
+          <div class="kpi"><p class="kpi-label">Bellek</p><p class="kpi-value" id="h-memory">—</p><p class="kpi-note">kullanılan heap</p></div>
+          <div class="kpi"><p class="kpi-label">Ortam</p><p class="kpi-value" id="h-env">—</p><p class="kpi-note">NODE_ENV</p></div>
+        </section>
+
+        <div class="stack" style="margin-top:var(--gap)">
+          <section class="card" aria-labelledby="pages-title">
+            <div class="card-head"><h2 class="section-title" id="pages-title">Yönetim ekranları</h2></div>
+            <div class="table-wrap" style="margin-top:8px">
+              <table class="table">
+                <thead><tr><th>Sayfa</th><th>Ne işe yarar?</th></tr></thead>
+                <tbody>
+                  <tr><td><a href="/users">/users</a></td><td>Kullanıcıları listele, ara, ekle, düzenle, sil; kullanıcının ilanlarını gör</td></tr>
+                  <tr><td><a href="/announcements">/announcements</a></td><td>Duyuru panosu: kategoriye göre filtrele, yayınla, düzenle</td></tr>
+                  <tr><td><a href="/about">/about</a></td><td>Proje ve ders bilgisi</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="api-title">
+            <div class="card-head"><h2 class="section-title" id="api-title">JSON API</h2><a href="/api/swagger.json" class="btn btn-secondary btn-sm">OpenAPI JSON</a></div>
+            <div class="table-wrap" style="margin-top:8px">
+              <table class="table">
+                <thead><tr><th>Uç nokta</th><th>Açıklama</th></tr></thead>
+                <tbody>
+                  <tr><td><code>GET /api/users</code></td><td>Kullanıcılar</td></tr>
+                  <tr><td><code>POST /api/users/:id/jobs</code></td><td>Kullanıcı adına iş ilanı (başlık zorunlu, en fazla 120 karakter; şirket zorunlu)</td></tr>
+                  <tr><td><code>POST /api/jobs/:id/applications</code></td><td>İlana başvur (aynı kişi ikinci kez: 409)</td></tr>
+                  <tr><td><code>GET /api/announcements</code></td><td>Duyurular</td></tr>
+                  <tr><td><code>GET /api/alumni</code></td><td>Mezun kayıtları (hafta 03)</td></tr>
+                  <tr><td><code>GET /api/health</code></td><td>Sunucu sağlığı</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </main>
+      <footer class="footer">AlumniTrack · İstanbul Üniversitesi Mezun Ağı · Beyazıt'tan çıkan her yol burada kesişir.</footer>
     </div>
   </div>
+
+  <script>
+    // Canlı sunucu durumu: /api/health cevabını KPI şeridine yazar (betik yoksa "—" kalır)
+    (function () {
+      function set(id, text) { var el = document.getElementById(id); if (el) el.textContent = text; }
+      fetch("/api/health").then(function (r) { return r.json(); }).then(function (h) {
+        set("h-status", h.status === "healthy" ? "Sağlıklı" : String(h.status || "—"));
+        var up = h.uptime || {};
+        var secs = typeof up.seconds === "number" ? up.seconds : (typeof h.uptime === "number" ? h.uptime : null);
+        set("h-uptime", up.formatted || (secs !== null ? Math.floor(secs / 60) + " dk" : "—"));
+        var mem = h.memory || {};
+        set("h-memory", mem.processHeapUsed || "—");
+        var env = h.environment || (h.system && h.system.environment) || (h.server && h.server.environment);
+        if (!env) { for (var k in h) { if (h[k] && typeof h[k] === "object" && h[k].environment) env = h[k].environment; } }
+        set("h-env", env || "—");
+      }).catch(function () { set("h-status", "Erişilemiyor"); });
+    })();
+  </script>
 </body>
 </html>

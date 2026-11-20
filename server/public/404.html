@@ -3,26 +3,35 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>404 — Sayfa Bulunamadı</title>
+  <title>Sayfa bulunamadı · AlumniTrack</title>
+  <link rel="icon" href="/brand/mark.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
   <style>
-    body { font-family: system-ui, sans-serif; background: #0b0f19; color: #fff; padding: 3rem 1rem; text-align: center; }
-    .code { font-size: 5rem; font-weight: 800; color: #60a5fa; margin: 0; }
-    h1 { margin: .5rem 0 1rem; }
-    p { color: #94a3b8; max-width: 600px; margin: 0 auto 1.5rem auto; line-height: 1.6; }
-    code { background: #1e293b; color: #e2e8f0; padding: .15rem .45rem; border-radius: 4px; word-break: break-all; }
-    nav a { color: #3b82f6; text-decoration: none; font-weight: bold; margin: 0 .75rem; }
+    .lost { min-height: 100vh; display: grid; place-items: center; padding: 32px 16px; }
+    .lost-inner { width: 100%; max-width: 560px; }
+    .lost-mark { width: 56px; height: 56px; margin-bottom: 24px; }
+    .lost .code { font-size: 15px; color: var(--muted); margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+    .lost .path { margin: 16px 0 24px; }
   </style>
 </head>
 <body>
-  <p class="code">404</p>
-  <h1>Sayfa bulunamadı</h1>
-  <p>İstediğiniz adres bu sunucuda tanımlı değil: <code id="path">bilinmiyor</code></p>
-  <nav>
-    <a href="/users">Kullanıcılar</a>
-    <a href="/announcements">Duyurular</a>
-    <a href="/api/swagger">API Dokümanı</a>
-    <a href="/about">Hakkında</a>
-  </nav>
+  <main class="lost">
+    <div class="lost-inner">
+      <img src="/brand/mark.svg" alt="" class="lost-mark" width="56" height="56">
+      <p class="code">404 · Sayfa bulunamadı</p>
+      <h1 class="page-title">Bu yol Beyazıt'a çıkmıyor.</h1>
+      <p class="path">İstediğin adres bu sunucuda tanımlı değil: <code id="path">bilinmiyor</code></p>
+      <div class="actions">
+        <a href="/index.html" class="btn btn-primary">Başlangıca dön</a>
+        <a href="/users" class="btn btn-secondary">Kullanıcılar</a>
+        <a href="/announcements" class="btn btn-secondary">Duyurular</a>
+        <a href="/api/swagger" class="btn btn-secondary">API dokümanı</a>
+      </div>
+    </div>
+  </main>
   <script>
     // textContent kullanılır: URL'deki değer HTML olarak yorumlanmaz (XSS yok)
     var p = new URLSearchParams(location.search).get("path");

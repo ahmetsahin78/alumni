@@ -3,36 +3,44 @@
 import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { 
-  CheckCircle2, 
-  MapPin, 
-  Linkedin, 
-  Github, 
-  Globe, 
-  Award, 
-  Briefcase, 
-  GraduationCap, 
-  ArrowLeft,
-  Calendar,
-  Send,
-  MessageSquare
-} from "lucide-react";
+import { ArrowLeft, Linkedin, Github, Globe, Mail } from "lucide-react";
 import { api, MOCK_ALUMNI } from "@/lib/api";
+import Avatar from "@/components/Avatar";
+
+type TabKey = "overview" | "experience" | "education";
+
+const ICON = { size: 16, strokeWidth: 1.6, "aria-hidden": true } as const;
+
+function formatMonth(value?: string) {
+  if (!value) return "";
+  return new Date(value).toLocaleDateString("tr-TR", { month: "short", year: "numeric" });
+}
 
 export default function AlumniDetailPage() {
   const params = useParams();
   const id = params?.id as string;
   const [alumni, setAlumni] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<TabKey>("overview");
 
-  // Mentorship Modal State
+  // Mentorluk talebi penceresi
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [mentorMessage, setMentorMessage] = useState("");
   const [requestSent, setRequestSent] = useState(false);
 
   useEffect(() => {
     fetchAlumniDetail();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  useEffect(() => {
+    if (!isModalOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsModalOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isModalOpen]);
 
   const fetchAlumniDetail = async () => {
     try {
@@ -66,7 +74,7 @@ export default function AlumniDetailPage() {
         setMentorMessage("");
       }, 2000);
     } catch {
-      // Simulate success for demo
+      // Demo için başarılı say
       setRequestSent(true);
       setTimeout(() => {
         setIsModalOpen(false);
@@ -76,271 +84,306 @@ export default function AlumniDetailPage() {
     }
   };
 
+  const backLink = (
+    <Link
+      href="/alumni"
+      className="mb-4 inline-flex items-center gap-1.5 text-[13px] text-muted transition-colors hover:text-ink"
+    >
+      <ArrowLeft {...ICON} /> Mezun dizini
+    </Link>
+  );
+
   if (loading || !alumni) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-20 text-center">
-        <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-        <p className="text-slate-500 text-sm">Mezun profili yükleniyor...</p>
-      </div>
+      <>
+        {backLink}
+        <div className="card card-pad">
+          <h1 className="sr-only">Mezun profili</h1>
+          <p className="text-sm text-muted">Yükleniyor…</p>
+        </div>
+      </>
     );
   }
 
-  const initials = `${alumni.profile?.firstName?.[0] || ""}${alumni.profile?.lastName?.[0] || ""}`;
+  const p = alumni.profile ?? {};
+  const fullName = `${p.firstName ?? ""} ${p.lastName ?? ""}`.trim();
+  const works: any[] = alumni.workExperiences ?? [];
+  const edus: any[] = alumni.academicHistories ?? [];
+  const skills: any[] = alumni.skills ?? [];
+  const currentJob = works.find((w) => w.isCurrent) ?? works[0];
+  const latestEdu = edus[0];
+  const city = p.location ? String(p.location).split(",")[0] : null;
+  const roleLine = currentJob ? `${currentJob.position} · ${currentJob.company}` : p.headline;
+  const meta = [latestEdu?.department, latestEdu?.graduationYear, city].filter(Boolean);
+
+  const contacts = [
+    alumni.email && { href: `mailto:${alumni.email}`, label: alumni.email, icon: Mail, external: false },
+    p.linkedinUrl && { href: p.linkedinUrl, label: "LinkedIn profili", icon: Linkedin, external: true },
+    p.githubUrl && { href: p.githubUrl, label: "GitHub profili", icon: Github, external: true },
+    p.websiteUrl && { href: p.websiteUrl, label: "Kişisel web sitesi", icon: Globe, external: true },
+  ].filter(Boolean) as { href: string; label: string; icon: typeof Mail; external: boolean }[];
+
+  const tabs: { key: TabKey; label: string }[] = [
+    { key: "overview", label: "Genel bakış" },
+    { key: "experience", label: `Deneyim (${works.length})` },
+    { key: "education", label: `Eğitim (${edus.length})` },
+  ];
+
+  const experienceCard = (span: string) => (
+    <section aria-labelledby="exp-title" className={`card card-pad ${span}`}>
+      <h2 id="exp-title" className="section-title">
+        Deneyim
+      </h2>
+      {works.length === 0 ? (
+        <p className="mt-3 text-sm text-muted">Henüz deneyim eklenmemiş.</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-rule">
+          {works.map((work) => (
+            <li key={work.id} className="py-4 last:pb-0">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <h3 className="text-[15px] font-semibold text-ink">{work.position}</h3>
+                <span className="text-sm text-muted">· {work.company}</span>
+                {work.isCurrent && <span className="pill-neutral">Şu an</span>}
+              </div>
+              <p className="mt-0.5 text-[13px] text-muted tabular-nums">
+                {formatMonth(work.startDate)} – {work.isCurrent ? "Günümüz" : formatMonth(work.endDate) || "—"}
+                {work.location && ` · ${work.location}`}
+                {work.industry && ` · ${work.industry}`}
+              </p>
+              {work.description && <p className="mt-2 text-sm text-ink">{work.description}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+
+  const educationCard = (span: string) => (
+    <section aria-labelledby="edu-title" className={`card card-pad ${span}`}>
+      <h2 id="edu-title" className="section-title">
+        Eğitim
+      </h2>
+      {edus.length === 0 ? (
+        <p className="mt-3 text-sm text-muted">Henüz eğitim bilgisi eklenmemiş.</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-rule">
+          {edus.map((edu) => (
+            <li key={edu.id} className="py-4 last:pb-0">
+              <h3 className="text-[15px] font-semibold text-ink">{edu.university}</h3>
+              <p className="mt-0.5 text-sm text-ink">
+                {edu.department}
+                {edu.degree && ` · ${edu.degree}`}
+              </p>
+              <p className="mt-0.5 text-[13px] text-muted tabular-nums">
+                {edu.faculty && `${edu.faculty} · `}
+                {edu.startYear ?? "—"} – {edu.graduationYear ?? "—"}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-      {/* Back button */}
-      <Link
-        href="/alumni"
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-blue-600 transition-colors"
-      >
-        <ArrowLeft className="w-4 h-4" /> Mezunlar Listesine Dön
-      </Link>
+    <>
+      {backLink}
 
-      {/* Main Profile Card */}
-      <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-8 shadow-sm space-y-8">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-8 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-5">
-            <div className="w-20 h-20 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-extrabold text-2xl flex items-center justify-center shadow-lg shadow-blue-500/20">
-              {initials}
+      {/* Nesne başlık kartı */}
+      <section className="card card-pad flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+        <div className="flex min-w-0 items-center gap-4">
+          <Avatar name={fullName} size={64} src={alumni.avatarUrl} />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-[22px] font-semibold leading-tight text-ink">{fullName}</h1>
+              {alumni.isVerified && <span className="pill-positive">Doğrulanmış</span>}
+              {p.isMentor && <span className="pill-accent">Mentor</span>}
             </div>
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
-                  {alumni.profile?.firstName} {alumni.profile?.lastName}
-                </h1>
-                {alumni.isVerified && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-blue-600" /> Doğrulanmış
-                  </span>
-                )}
-                {alumni.profile?.isMentor && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                    <Award className="w-3.5 h-3.5" /> Aktif Mentor
-                  </span>
-                )}
-              </div>
-              <p className="text-slate-600 dark:text-slate-300 text-sm font-medium">
-                {alumni.profile?.headline}
-              </p>
-              {alumni.profile?.location && (
-                <p className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-                  <MapPin className="w-3.5 h-3.5" /> {alumni.profile.location}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Action buttons */}
-          <div className="flex items-center gap-3 self-start md:self-auto">
-            {alumni.profile?.isMentor && (
-              <button
-                onClick={() => setIsModalOpen(true)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs shadow-md shadow-blue-500/20 transition-all"
-              >
-                <MessageSquare className="w-4 h-4" /> Mentorluk Talep Et
-              </button>
-            )}
-
-            {alumni.profile?.linkedinUrl && (
-              <a
-                href={alumni.profile.linkedinUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
-                title="LinkedIn Profili"
-              >
-                <Linkedin className="w-4 h-4 text-blue-600" />
-              </a>
-            )}
-            {alumni.profile?.githubUrl && (
-              <a
-                href={alumni.profile.githubUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
-                title="GitHub Profili"
-              >
-                <Github className="w-4 h-4" />
-              </a>
-            )}
-            {alumni.profile?.websiteUrl && (
-              <a
-                href={alumni.profile.websiteUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
-                title="Kişisel Web Sitesi"
-              >
-                <Globe className="w-4 h-4" />
-              </a>
+            {roleLine && <p className="mt-1 text-[15px] text-ink">{roleLine}</p>}
+            {meta.length > 0 && (
+              <p className="mt-0.5 text-[13px] text-muted tabular-nums">{meta.join(" · ")}</p>
             )}
           </div>
         </div>
 
-        {/* Bio */}
-        {alumni.profile?.bio && (
-          <div className="space-y-2">
-            <h2 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white uppercase text-xs">
-              Hakkında
-            </h2>
-            <p className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed">
-              {alumni.profile.bio}
-            </p>
-          </div>
-        )}
-
-        {/* Mentorship Focus */}
-        {alumni.profile?.isMentor && alumni.profile?.mentorshipTopics && (
-          <div className="p-4 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/50 dark:border-emerald-800/40 space-y-1.5">
-            <h3 className="text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
-              <Award className="w-4 h-4" /> Mentorluk Alanları & Konuları
-            </h3>
-            <p className="text-xs text-emerald-700 dark:text-emerald-400">
-              {alumni.profile.mentorshipTopics}
-            </p>
-          </div>
-        )}
-
-        {/* Work Experience Timeline */}
-        <div className="space-y-4">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <Briefcase className="w-4 h-4 text-blue-600" /> Profesyonel İş Deneyimi
-          </h2>
-          <div className="space-y-4 pl-2 border-l-2 border-slate-100 dark:border-slate-800">
-            {alumni.workExperiences?.map((work: any) => (
-              <div key={work.id} className="relative pl-6 space-y-1 group">
-                <div className="absolute -left-[31px] top-1 w-3 h-3 rounded-full bg-blue-600 ring-4 ring-white dark:ring-slate-900" />
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="font-semibold text-slate-900 dark:text-white text-sm">
-                    {work.position}
-                  </h3>
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    — {work.company}
-                  </span>
-                  {work.isCurrent && (
-                    <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300">
-                      Mevcut Pozisyon
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                  <Calendar className="w-3 h-3" />
-                  {new Date(work.startDate).toLocaleDateString("tr-TR", { month: "short", year: "numeric" })}
-                  {" - "}
-                  {work.isCurrent
-                    ? "Günümüz"
-                    : work.endDate
-                    ? new Date(work.endDate).toLocaleDateString("tr-TR", { month: "short", year: "numeric" })
-                    : ""}
-                  {work.location && ` • ${work.location}`}
-                  {work.industry && ` • ${work.industry}`}
-                </p>
-                {work.description && (
-                  <p className="text-xs text-slate-600 dark:text-slate-300 pt-1">
-                    {work.description}
-                  </p>
-                )}
-              </div>
-            ))}
-          </div>
+        <div className="flex flex-wrap items-center gap-2 md:shrink-0">
+          {p.isMentor && (
+            <button type="button" onClick={() => setIsModalOpen(true)} className="btn-primary">
+              Mentorluk iste
+            </button>
+          )}
+          {p.linkedinUrl && (
+            <a href={p.linkedinUrl} target="_blank" rel="noreferrer" className="btn-secondary">
+              <Linkedin {...ICON} /> LinkedIn
+            </a>
+          )}
         </div>
+      </section>
 
-        {/* Academic History */}
-        <div className="space-y-4">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <GraduationCap className="w-4 h-4 text-indigo-600" /> Akademik Geçmiş
-          </h2>
-          <div className="space-y-4 pl-2 border-l-2 border-slate-100 dark:border-slate-800">
-            {alumni.academicHistories?.map((edu: any) => (
-              <div key={edu.id} className="relative pl-6 space-y-1">
-                <div className="absolute -left-[31px] top-1 w-3 h-3 rounded-full bg-indigo-600 ring-4 ring-white dark:ring-slate-900" />
-                <h3 className="font-semibold text-slate-900 dark:text-white text-sm">
-                  {edu.university}
-                </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-300">
-                  {edu.faculty} — {edu.department} ({edu.degree})
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Mezuniyet Yılı: {edu.graduationYear} (Giriş: {edu.startYear})
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Skills */}
-        {alumni.skills && alumni.skills.length > 0 && (
-          <div className="space-y-3">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              Yetkinlikler & Uzmanlıklar
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              {alumni.skills.map((s: any, idx: number) => (
-                <span
-                  key={idx}
-                  className="px-3 py-1 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
-                >
-                  {s.skill?.name || s.name}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
+      {/* Sekmeler */}
+      <div className="tabs mt-gap" role="tablist" aria-label="Profil bölümleri">
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === t.key}
+            onClick={() => setActiveTab(t.key)}
+            className={`tab ${activeTab === t.key ? "tab-active" : ""}`}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
 
-      {/* Mentorship Request Modal */}
+      <div className="mt-gap grid grid-cols-1 gap-gap lg:grid-cols-6">
+        {activeTab === "overview" && (
+          <>
+            <section aria-labelledby="about-title" className="card card-pad lg:col-span-4">
+              <h2 id="about-title" className="section-title">
+                Hakkında
+              </h2>
+              <p className="mt-3 text-[15px] leading-relaxed text-ink">
+                {p.bio || "Henüz kendini tanıtan bir yazı eklememiş."}
+              </p>
+            </section>
+
+            <section aria-labelledby="skills-title" className="card card-pad lg:col-span-2">
+              <h2 id="skills-title" className="section-title">
+                Yetenekler
+              </h2>
+              {skills.length === 0 ? (
+                <p className="mt-3 text-sm text-muted">Henüz yetenek eklenmemiş.</p>
+              ) : (
+                <ul className="mt-3 flex flex-wrap gap-1.5">
+                  {skills.map((s: any, idx: number) => (
+                    <li key={idx} className="pill-neutral">
+                      {s.skill?.name || s.name}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            {experienceCard("lg:col-span-4")}
+
+            <section aria-labelledby="mentor-title" className="card card-pad lg:col-span-2">
+              <h2 id="mentor-title" className="section-title">
+                Mentorluk
+              </h2>
+              {p.isMentor ? (
+                <>
+                  <p className="mt-3 text-sm text-muted">Şu konularda yol gösteriyor:</p>
+                  {p.mentorshipTopics ? (
+                    <ul className="mt-2 flex flex-wrap gap-1.5">
+                      {String(p.mentorshipTopics)
+                        .split(",")
+                        .map((t: string) => t.trim())
+                        .filter(Boolean)
+                        .map((t: string) => (
+                          <li key={t} className="pill-accent">
+                            {t}
+                          </li>
+                        ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-2 text-sm text-ink">—</p>
+                  )}
+                </>
+              ) : (
+                <p className="mt-3 text-sm text-muted">Şu an mentorluk vermiyor.</p>
+              )}
+            </section>
+
+            {educationCard("lg:col-span-3")}
+
+            <section aria-labelledby="contact-title" className="card card-pad lg:col-span-3">
+              <h2 id="contact-title" className="section-title">
+                İletişim
+              </h2>
+              {contacts.length === 0 ? (
+                <p className="mt-3 text-sm text-muted">Paylaşılmış iletişim bilgisi yok.</p>
+              ) : (
+                <ul className="mt-2 divide-y divide-rule">
+                  {contacts.map((c) => {
+                    const Icon = c.icon;
+                    return (
+                      <li key={c.href} className="py-3 last:pb-0">
+                        <a
+                          href={c.href}
+                          {...(c.external ? { target: "_blank", rel: "noreferrer" } : {})}
+                          className="inline-flex items-center gap-2 text-sm text-accent hover:underline"
+                        >
+                          <Icon {...ICON} /> {c.label}
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          </>
+        )}
+
+        {activeTab === "experience" && experienceCard("lg:col-span-6")}
+        {activeTab === "education" && educationCard("lg:col-span-6")}
+      </div>
+
+      {/* Mentorluk talebi penceresi */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                Mentorluk Görüşme Talebi
-              </h3>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 text-xs font-semibold"
-              >
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsModalOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mentor-dialog-title"
+            className="card card-pad w-full max-w-lg shadow-lg"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <h2 id="mentor-dialog-title" className="section-title">
+                Mentorluk talebi
+              </h2>
+              <button type="button" onClick={() => setIsModalOpen(false)} className="btn-ghost btn-sm -mr-2 -mt-1">
                 Kapat
               </button>
             </div>
 
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              <strong>{alumni.profile.firstName} {alumni.profile.lastName}</strong> ile kariyer hedefleriniz, proje rehberliği veya sektör tecrübeleri hakkında bir mesaj paylaşın.
+            <p className="mt-2 text-sm text-muted">
+              {fullName} ile kariyer hedeflerin, projelerin ya da sektör hakkında konuşmak için kısa bir mesaj yaz.
             </p>
 
             {requestSent ? (
-              <div className="p-4 rounded-2xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 text-xs text-center font-medium">
-                Talebiniz mentora iletildi! En kısa sürede yanıt alacaksınız.
+              <div className="alert alert-success mt-4" role="status">
+                Talebin iletildi. Yanıt gelince Mentorluk sayfasındaki Taleplerim listesinde görürsün.
               </div>
             ) : (
-              <form onSubmit={handleSendMentorshipRequest} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    Mesajınız ve Talep Nedeniniz
-                  </label>
-                  <textarea
-                    required
-                    rows={4}
-                    value={mentorMessage}
-                    onChange={(e) => setMentorMessage(e.target.value)}
-                    placeholder="Kendinizi tanıtın ve hangi konularda danışmak istediğinizi belirtin..."
-                    className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                  />
-                </div>
-                <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsModalOpen(false)}
-                    className="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
+              <form onSubmit={handleSendMentorshipRequest} className="mt-4">
+                <label htmlFor="mentor-message" className="label">
+                  Mesajın
+                </label>
+                <textarea
+                  id="mentor-message"
+                  required
+                  rows={4}
+                  value={mentorMessage}
+                  onChange={(e) => setMentorMessage(e.target.value)}
+                  placeholder="Kendini tanıt ve hangi konuda yol göstermesini istediğini yaz."
+                  aria-describedby="mentor-message-hint"
+                  className="input"
+                />
+                <p id="mentor-message-hint" className="hint">
+                  Mentor mesajını ve profilini görecek.
+                </p>
+                <div className="mt-5 flex justify-end gap-2">
+                  <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary">
                     İptal
                   </button>
-                  <button
-                    type="submit"
-                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-500/20"
-                  >
-                    <Send className="w-3.5 h-3.5" /> Gönder
+                  <button type="submit" className="btn-primary">
+                    Gönder
                   </button>
                 </div>
               </form>
@@ -348,6 +391,6 @@ export default function AlumniDetailPage() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

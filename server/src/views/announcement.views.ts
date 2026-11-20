@@ -2,14 +2,88 @@
  * ============================================================================
  * Announcement HTML Views (MVC View Katmanı & Homework UI Arayüzü)
  * ============================================================================
- * Ödev Görevi (Homework): "Create interface to manage without database yet"
- * Duyuruların tarayıcı üzerinden kolayca incelenmesi, eklenmesi, düzenlenmesi
- * ve silinmesini sağlayan şık ve responsive Yönetim Arayüzü (Interface).
+ * Duyuruların tarayıcı üzerinden incelenmesi, eklenmesi, düzenlenmesi ve
+ * silinmesi. Tasarım: DESIGN.md §7 — kategori sekmeleri + arama + satır listesi,
+ * detayda 720px okuma sütunu, formlarda 560px form kartı.
  * ============================================================================
  */
 
 import { IAnnouncement } from "../models/Announcement.model";
-import { renderLayout } from "./layout";
+import { esc, renderLayout } from "./layout";
+
+const CATEGORIES: [string, string][] = [
+  ["General", "Genel"],
+  ["Event", "Etkinlik"],
+  ["Career", "Kariyer"],
+  ["Academic", "Akademik"],
+  ["Urgent", "Acil"],
+];
+
+const PRIORITIES: [string, string][] = [
+  ["Low", "Düşük"],
+  ["Medium", "Orta"],
+  ["High", "Yüksek"],
+];
+
+function categoryLabel(value: string): string {
+  const hit = CATEGORIES.find(([v]) => v.toUpperCase() === String(value).toUpperCase());
+  return hit ? hit[1] : String(value);
+}
+
+function priorityPill(priority: string): string {
+  const p = String(priority).toUpperCase();
+  const cls = p === "HIGH" ? "pill-negative" : p === "MEDIUM" ? "pill-warning" : "pill-neutral";
+  const label = PRIORITIES.find(([v]) => v.toUpperCase() === p)?.[1] ?? priority;
+  return `<span class="pill ${cls}">${esc(label)} öncelik</span>`;
+}
+
+function formatDate(value: string): string {
+  const d = new Date(value);
+  return isNaN(d.getTime())
+    ? esc(value)
+    : d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+}
+
+function excerpt(text: string, max = 180): string {
+  const t = String(text ?? "").replace(/\s+/g, " ").trim();
+  return esc(t.length > max ? t.slice(0, max).trimEnd() + "…" : t);
+}
+
+/** Yeni ve düzenleme formunun ortak alanları */
+function announcementFields(data: Partial<IAnnouncement> & Record<string, any>): string {
+  const category = String(data.category || "General").toUpperCase();
+  const priority = String(data.priority || "Medium").toUpperCase();
+  return `
+    <div class="form-group">
+      <label class="form-label" for="title">Başlık</label>
+      <input type="text" id="title" name="title" class="form-control" required placeholder="Bahar dönemi mezunlar buluşması" value="${esc(data.title)}">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="content">Metin</label>
+      <textarea id="content" name="content" class="form-control" required placeholder="Ne, ne zaman, nerede, kimler için?">${esc(data.content)}</textarea>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="author">Yayınlayan</label>
+      <input type="text" id="author" name="author" class="form-control" required placeholder="Kariyer Merkezi" value="${esc(data.author)}">
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="category">Kategori</label>
+        <select id="category" name="category" class="form-control">
+          ${CATEGORIES.map(([v, l]) => `<option value="${v}"${category === v.toUpperCase() ? " selected" : ""}>${l}</option>`).join("")}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="priority">Öncelik</label>
+        <select id="priority" name="priority" class="form-control">
+          ${PRIORITIES.map(([v, l]) => `<option value="${v}"${priority === v.toUpperCase() ? " selected" : ""}>${l}</option>`).join("")}
+        </select>
+      </div>
+    </div>`;
+}
 
 export class AnnouncementViews {
   /**
@@ -20,106 +94,80 @@ export class AnnouncementViews {
     filters: { search?: string; category?: string } = {},
     alertMessage?: string
   ): string {
-    const cards =
+    const query = (category?: string) => {
+      const params = new URLSearchParams();
+      if (filters.search) params.set("search", filters.search);
+      if (category) params.set("category", category);
+      const s = params.toString();
+      return `/announcements${s ? `?${esc(s)}` : ""}`;
+    };
+
+    const tabs = [["", "Tümü"], ...CATEGORIES]
+      .map(
+        ([value, label]) =>
+          `<a class="tab" href="${query(value)}"${(filters.category || "") === value ? ' aria-current="page"' : ""}>${label}</a>`
+      )
+      .join("");
+
+    const rows = announcements
+      .map(
+        (a) => `
+          <tr>
+            <td style="padding-top:16px;padding-bottom:16px">
+              <a href="/announcements/${a.id}" style="color:var(--text);font-weight:600;font-size:15px">${esc(a.title)}</a>
+              <p style="margin-top:4px;max-width:70ch">${excerpt(a.content)}</p>
+              <p class="meta">${esc(a.author)} · ${categoryLabel(a.category)}</p>
+            </td>
+            <td class="hide-sm">${priorityPill(a.priority)}</td>
+            <td class="hide-sm tnum" style="white-space:nowrap">${formatDate(a.publishedAt)}</td>
+            <td class="end">
+              <div class="actions" style="justify-content:flex-end">
+                <a href="/announcements/${a.id}/edit" class="btn btn-secondary btn-sm">Düzenle</a>
+                <form action="/announcements/${a.id}/delete" method="POST" onsubmit="return confirm('Bu duyuru silinsin mi? Bu işlem geri alınamaz.');">
+                  <button type="submit" class="btn btn-danger btn-sm">Sil</button>
+                </form>
+              </div>
+            </td>
+          </tr>`
+      )
+      .join("");
+
+    const hasFilter = Boolean(filters.search || filters.category);
+    const body =
       announcements.length > 0
-        ? announcements
-            .map(
-              (a) => `
-            <div class="card" style="margin-bottom: 1.25rem; transition: transform 0.15s ease;">
-              <div class="card-header" style="background: #fafafa;">
-                <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
-                  <span class="badge ${
-                    String(a.priority).toUpperCase() === "HIGH"
-                      ? "badge-danger"
-                      : String(a.priority).toUpperCase() === "MEDIUM"
-                      ? "badge-warning"
-                      : "badge-neutral"
-                  }">${a.priority} Öncelik</span>
-
-                  <span class="badge badge-primary">${a.category}</span>
-                  <span style="font-size: 0.82rem; color: #64748b;">📅 ${a.publishedAt}</span>
-                </div>
-
-                <div style="display: flex; gap: 0.4rem;">
-                  <a href="/announcements/${a.id}" class="btn btn-secondary btn-sm">🔍 İncele</a>
-                  <a href="/announcements/${a.id}/edit" class="btn btn-secondary btn-sm">✏️ Düzenle</a>
-                  <form action="/announcements/${a.id}/delete" method="POST" style="display: inline-block;" onsubmit="return confirm('Bu duyuru silinsin mi?');">
-                    <button type="submit" class="btn btn-danger btn-sm">🗑️</button>
-                  </form>
-                </div>
-              </div>
-
-              <div class="card-body">
-                <h3 style="font-size: 1.2rem; font-weight: 800; color: #0f172a; margin-bottom: 0.5rem;">
-                  <a href="/announcements/${a.id}" style="text-decoration: none; color: inherit;">${a.title}</a>
-                </h3>
-                <p style="color: #334155; font-size: 0.95rem; line-height: 1.6; margin-bottom: 1rem;">
-                  ${a.content}
-                </p>
-                <div style="font-size: 0.85rem; color: #64748b; display: flex; align-items: center; gap: 0.5rem;">
-                  <span>✍️ Yayınlayan:</span>
-                  <strong style="color: #1e293b;">${a.author}</strong>
-                </div>
-              </div>
-            </div>
-          `
-            )
-            .join("")
-        : `
-          <div class="card">
-            <div class="card-body" style="text-align: center; padding: 3rem; color: #64748b;">
-              <p style="font-size: 1.15rem; font-weight: 600;">Herhangi bir duyuru bulunamadı.</p>
-              <p style="margin-top: 0.5rem;"><a href="/announcements" class="btn btn-secondary btn-sm">Filtreyi Temizle</a></p>
-            </div>
-          </div>
-        `;
+        ? `<div class="table-wrap"><table class="table">
+            <thead><tr><th>Duyuru</th><th class="hide-sm">Öncelik</th><th class="hide-sm">Tarih</th><th class="end"><span class="dash">İşlemler</span></th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table></div>`
+        : `<div class="empty">
+            <p>${hasFilter ? "Bu filtreye uyan duyuru yok." : "Henüz duyuru yok."}</p>
+            <p>${hasFilter ? `<a href="/announcements" class="btn btn-secondary btn-sm">Filtreyi temizle</a>` : `<a href="/announcements/new" class="btn btn-primary btn-sm">İlk duyuruyu yayınla</a>`}</p>
+          </div>`;
 
     const content = `
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+      <div class="page-head">
         <div>
-          <h1 style="font-size: 1.75rem; font-weight: 800; color: #0f172a;">📢 Duyuru ve Haber Panosu (Homework Interface)</h1>
-          <p style="color: #64748b; font-size: 0.95rem;">Ödev gereksinimi: Veritabanı olmadan çalışan Duyuru Yönetim Arayüzü.</p>
+          <h1 class="page-title">Duyurular</h1>
+          <p class="page-sub">Kariyer merkezinden, fakültelerden ve mezun koordinatörlüğünden haberler.</p>
         </div>
-        <a href="/announcements/new" class="btn btn-primary" style="box-shadow: 0 4px 6px -1px rgba(37,99,235,0.25);">
-          ➕ Yeni Duyuru Yayınla
-        </a>
+        <a href="/announcements/new" class="btn btn-primary">Yeni duyuru yayınla</a>
       </div>
 
-      <!-- Filtreleme ve Arama Çubuğu -->
-      <div class="card" style="margin-bottom: 1.5rem;">
-        <div class="card-body" style="padding: 1rem 1.25rem;">
-          <form method="GET" action="/announcements" style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
-            <input 
-              type="text" 
-              name="search" 
-              class="form-control" 
-              placeholder="Duyuru başlığı, içerik veya yazara göre ara..." 
-              value="${filters.search || ""}" 
-              style="flex: 2; min-width: 200px;"
-            >
-            <select name="category" class="form-control" style="flex: 1; min-width: 150px;">
-              <option value="">Tüm Kategoriler</option>
-              <option value="General" ${filters.category === "General" ? "selected" : ""}>Genel</option>
-              <option value="Event" ${filters.category === "Event" ? "selected" : ""}>Etkinlik</option>
-              <option value="Career" ${filters.category === "Career" ? "selected" : ""}>Kariyer</option>
-              <option value="Academic" ${filters.category === "Academic" ? "selected" : ""}>Akademik</option>
-              <option value="Urgent" ${filters.category === "Urgent" ? "selected" : ""}>Acil</option>
-            </select>
-            <button type="submit" class="btn btn-primary">Filtrele</button>
-            ${(filters.search || filters.category) ? `<a href="/announcements" class="btn btn-secondary">Temizle</a>` : ""}
-            <div style="margin-left: auto; font-size: 0.9rem; color: #64748b; font-weight: 600;">
-              Toplam: <strong style="color: #0f172a;">${announcements.length}</strong> Duyuru
-            </div>
-          </form>
-        </div>
-      </div>
+      <nav class="tabs" aria-label="Kategoriler">${tabs}</nav>
 
-      <!-- Duyuru Listesi -->
-      ${cards}
+      <form method="GET" action="/announcements" class="toolbar" role="search">
+        ${filters.category ? `<input type="hidden" name="category" value="${esc(filters.category)}">` : ""}
+        <label for="search" class="form-label" style="position:absolute;left:-9999px">Duyuru ara</label>
+        <input type="search" id="search" name="search" class="form-control" placeholder="Başlık, metin veya yazar" value="${esc(filters.search)}">
+        <button type="submit" class="btn btn-secondary">Ara</button>
+        <span class="count"><b>${announcements.length}</b> duyuru</span>
+      </form>
+
+      <section class="card" aria-label="Duyuru listesi">${body}</section>
     `;
 
     return renderLayout(content, {
-      title: "Duyurular Panosu (Yönetim Arayüzü)",
+      title: "Duyurular",
       activeNav: "announcements",
       alert: alertMessage ? { type: "success", message: alertMessage } : undefined,
     });
@@ -130,44 +178,24 @@ export class AnnouncementViews {
    */
   public static renderDetail(announcement: IAnnouncement): string {
     const content = `
-      <div style="margin-bottom: 1.5rem;">
-        <a href="/announcements" class="btn btn-secondary btn-sm">⬅️ Duyurulara Dön</a>
-      </div>
+      <a href="/announcements" class="back">← Duyurular</a>
 
-      <div class="card" style="max-width: 800px; margin: 0 auto;">
-        <div class="card-header" style="background: #f8fafc;">
-          <div style="display: flex; align-items: center; gap: 0.65rem;">
-            <span class="badge ${
-              String(announcement.priority).toUpperCase() === "HIGH"
-                ? "badge-danger"
-                : String(announcement.priority).toUpperCase() === "MEDIUM"
-                ? "badge-warning"
-                : "badge-neutral"
-            }">${announcement.priority} Öncelik</span>
-            <span class="badge badge-primary">${announcement.category}</span>
-          </div>
-
-          <div style="display: flex; gap: 0.5rem;">
-            <a href="/announcements/${announcement.id}/edit" class="btn btn-primary btn-sm">✏️ Düzenle</a>
-            <form action="/announcements/${announcement.id}/delete" method="POST" style="display: inline-block;" onsubmit="return confirm('Bu duyuru silinsin mi?');">
-              <button type="submit" class="btn btn-danger btn-sm">🗑️ Sil</button>
-            </form>
-          </div>
+      <article class="prose">
+        <div class="actions" style="margin-bottom:12px">
+          ${priorityPill(announcement.priority)}
+          <span class="pill pill-accent">${categoryLabel(announcement.category)}</span>
         </div>
+        <h1 class="page-title">${esc(announcement.title)}</h1>
+        <p class="meta" style="margin:8px 0 24px">${esc(announcement.author)} · <span class="tnum">${formatDate(announcement.publishedAt)}</span></p>
+        <div style="font-size:16px;line-height:1.7;white-space:pre-line">${esc(announcement.content)}</div>
 
-        <div class="card-body">
-          <h1 style="font-size: 1.6rem; font-weight: 800; color: #0f172a; margin-bottom: 1rem;">${announcement.title}</h1>
-          <div style="display: flex; gap: 1.5rem; color: #64748b; font-size: 0.88rem; margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border);">
-            <span>📅 Tarih: <strong style="color: #1e293b;">${announcement.publishedAt}</strong></span>
-            <span>✍️ Yazar: <strong style="color: #1e293b;">${announcement.author}</strong></span>
-            <span>🆔 Duyuru ID: <strong style="color: #1e293b;">#${announcement.id}</strong></span>
-          </div>
-
-          <div style="font-size: 1.05rem; line-height: 1.7; color: #1e293b; white-space: pre-line;">
-            ${announcement.content}
-          </div>
+        <div class="actions" style="margin-top:32px">
+          <a href="/announcements/${announcement.id}/edit" class="btn btn-secondary">Düzenle</a>
+          <form action="/announcements/${announcement.id}/delete" method="POST" onsubmit="return confirm('Bu duyuru silinsin mi? Bu işlem geri alınamaz.');">
+            <button type="submit" class="btn btn-danger">Sil</button>
+          </form>
         </div>
-      </div>
+      </article>
     `;
 
     return renderLayout(content, {
@@ -181,64 +209,27 @@ export class AnnouncementViews {
    */
   public static renderCreateForm(formData: any = {}, errorMessage?: string): string {
     const content = `
-      <div style="margin-bottom: 1.5rem;">
-        <a href="/announcements" class="btn btn-secondary btn-sm">⬅️ Listeye Dön</a>
-      </div>
-
-      <div class="card" style="max-width: 700px; margin: 0 auto;">
-        <div class="card-header">
-          <h2 style="font-size: 1.25rem; font-weight: 800; color: #0f172a;">📢 Yeni Duyuru Oluştur</h2>
-        </div>
-        <div class="card-body">
-          <form action="/announcements" method="POST">
-            <div class="form-group">
-              <label class="form-label" for="title">Duyuru Başlığı *</label>
-              <input type="text" id="title" name="title" class="form-control" required placeholder="Duyuru başlığını giriniz..." value="${formData.title || ""}">
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="content">Duyuru İçeriği *</label>
-              <textarea id="content" name="content" class="form-control" required placeholder="Duyuru metnini detaylıca yazınız...">${formData.content || ""}</textarea>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="author">Yayınlayan Birim / Kişi *</label>
-              <input type="text" id="author" name="author" class="form-control" required placeholder="Örn: Kariyer Merkezi, Mezunlar Koordinatörlüğü" value="${formData.author || ""}">
-            </div>
-
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
-              <div class="form-group">
-                <label class="form-label" for="category">Kategori</label>
-                <select id="category" name="category" class="form-control">
-                  <option value="General" ${formData.category === "General" ? "selected" : ""}>Genel</option>
-                  <option value="Event" ${formData.category === "Event" ? "selected" : ""}>Etkinlik</option>
-                  <option value="Career" ${formData.category === "Career" ? "selected" : ""}>Kariyer</option>
-                  <option value="Academic" ${formData.category === "Academic" ? "selected" : ""}>Akademik</option>
-                  <option value="Urgent" ${formData.category === "Urgent" ? "selected" : ""}>Acil</option>
-                </select>
-              </div>
-
-              <div class="form-group">
-                <label class="form-label" for="priority">Öncelik Derecesi</label>
-                <select id="priority" name="priority" class="form-control">
-                  <option value="Low" ${formData.priority === "Low" ? "selected" : ""}>Düşük (Low)</option>
-                  <option value="Medium" ${!formData.priority || formData.priority === "Medium" ? "selected" : ""}>Orta (Medium)</option>
-                  <option value="High" ${formData.priority === "High" ? "selected" : ""}>Yüksek (High)</option>
-                </select>
-              </div>
-            </div>
-
-            <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
-              <button type="submit" class="btn btn-primary" style="flex: 1;">📢 Duyuruyu Yayınla</button>
-              <a href="/announcements" class="btn btn-secondary">İptal</a>
-            </div>
-          </form>
+      <a href="/announcements" class="back">← Duyurular</a>
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">Yeni duyuru</h1>
+          <p class="page-sub">Yayınlanan duyuru tüm mezunların panosunda görünür.</p>
         </div>
       </div>
+
+      <section class="card form-card" aria-label="Duyuru formu">
+        <form action="/announcements" method="POST" class="card-body">
+          ${announcementFields(formData)}
+          <div class="form-foot">
+            <button type="submit" class="btn btn-primary">Duyuruyu yayınla</button>
+            <a href="/announcements" class="btn btn-secondary">Vazgeç</a>
+          </div>
+        </form>
+      </section>
     `;
 
     return renderLayout(content, {
-      title: "Yeni Duyuru Yayınla",
+      title: "Yeni duyuru",
       activeNav: "announcements",
       alert: errorMessage ? { type: "error", message: errorMessage } : undefined,
     });
@@ -249,67 +240,29 @@ export class AnnouncementViews {
    */
   public static renderEditForm(announcement: IAnnouncement, errorMessage?: string): string {
     const content = `
-      <div style="margin-bottom: 1.5rem;">
-        <a href="/announcements/${announcement.id}" class="btn btn-secondary btn-sm">⬅️ İptal ve Geri Dön</a>
-      </div>
-
-      <div class="card" style="max-width: 700px; margin: 0 auto;">
-        <div class="card-header">
-          <h2 style="font-size: 1.25rem; font-weight: 800; color: #0f172a;">✏️ Duyuruyu Düzenle: #${announcement.id}</h2>
-        </div>
-        <div class="card-body">
-          <form action="/announcements/${announcement.id}/edit" method="POST">
-            <div class="form-group">
-              <label class="form-label" for="title">Duyuru Başlığı *</label>
-              <input type="text" id="title" name="title" class="form-control" required value="${announcement.title}">
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="content">Duyuru İçeriği *</label>
-              <textarea id="content" name="content" class="form-control" required>${announcement.content}</textarea>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="author">Yayınlayan Birim / Kişi *</label>
-              <input type="text" id="author" name="author" class="form-control" required value="${announcement.author}">
-            </div>
-
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
-              <div class="form-group">
-                <label class="form-label" for="category">Kategori</label>
-                <select id="category" name="category" class="form-control">
-                  <option value="General" ${String(announcement.category).toUpperCase() === "GENERAL" ? "selected" : ""}>Genel</option>
-                  <option value="Event" ${String(announcement.category).toUpperCase() === "EVENT" ? "selected" : ""}>Etkinlik</option>
-                  <option value="Career" ${String(announcement.category).toUpperCase() === "CAREER" ? "selected" : ""}>Kariyer</option>
-                  <option value="Academic" ${String(announcement.category).toUpperCase() === "ACADEMIC" ? "selected" : ""}>Akademik</option>
-                  <option value="Urgent" ${String(announcement.category).toUpperCase() === "URGENT" ? "selected" : ""}>Acil</option>
-                </select>
-              </div>
-
-              <div class="form-group">
-                <label class="form-label" for="priority">Öncelik Derecesi</label>
-                <select id="priority" name="priority" class="form-control">
-                  <option value="Low" ${String(announcement.priority).toUpperCase() === "LOW" ? "selected" : ""}>Düşük (Low)</option>
-                  <option value="Medium" ${String(announcement.priority).toUpperCase() === "MEDIUM" ? "selected" : ""}>Orta (Medium)</option>
-                  <option value="High" ${String(announcement.priority).toUpperCase() === "HIGH" ? "selected" : ""}>Yüksek (High)</option>
-                </select>
-              </div>
-            </div>
-
-            <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
-              <button type="submit" class="btn btn-primary" style="flex: 1;">🔄 Değişiklikleri Kaydet</button>
-              <a href="/announcements/${announcement.id}" class="btn btn-secondary">İptal</a>
-            </div>
-          </form>
+      <a href="/announcements/${announcement.id}" class="back">← ${esc(announcement.title)}</a>
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">Duyuruyu düzenle</h1>
+          <p class="page-sub">${esc(announcement.author)} · ${formatDate(announcement.publishedAt)}</p>
         </div>
       </div>
+
+      <section class="card form-card" aria-label="Duyuru formu">
+        <form action="/announcements/${announcement.id}/edit" method="POST" class="card-body">
+          ${announcementFields(announcement as any)}
+          <div class="form-foot">
+            <button type="submit" class="btn btn-primary">Değişiklikleri kaydet</button>
+            <a href="/announcements/${announcement.id}" class="btn btn-secondary">Vazgeç</a>
+          </div>
+        </form>
+      </section>
     `;
 
     return renderLayout(content, {
-      title: `Düzenle: #${announcement.id}`,
+      title: `Düzenle: ${announcement.title}`,
       activeNav: "announcements",
       alert: errorMessage ? { type: "error", message: errorMessage } : undefined,
     });
   }
 }
-

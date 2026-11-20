@@ -1,58 +1,154 @@
 "use client";
 
+/**
+ * Uygulama kabuğu — "Open plane" kenar çubuğu (DESIGN.md §5).
+ * Masaüstü: 240px kenar çubuğu, sayfa zemininde, içerikten 1px çizgiyle ayrılır.
+ * Telefon (< 900px / lg altı): 52px üst çubuk + tam ekran menü.
+ */
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Award, Briefcase, Calendar, Home, Menu, ShieldCheck, Users, X } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
-import { GraduationCap, Users, Briefcase, Calendar, Award } from "lucide-react";
+import Mark from "./Mark";
+
+const GROUPS = [
+  {
+    label: "Ağ",
+    items: [
+      { href: "/", label: "Ana sayfa", icon: Home },
+      { href: "/alumni", label: "Mezunlar", icon: Users },
+      { href: "/mentorship", label: "Mentorluk", icon: Award },
+    ],
+  },
+  {
+    label: "Kariyer",
+    items: [
+      { href: "/jobs", label: "İlanlar", icon: Briefcase },
+      { href: "/events", label: "Etkinlikler", icon: Calendar },
+    ],
+  },
+  {
+    label: "Yönetim",
+    items: [{ href: "/admin", label: "Yönetim paneli", icon: ShieldCheck }],
+  },
+];
+
+function isActive(pathname: string, href: string) {
+  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
+}
+
+function Wordmark() {
+  return (
+    <Link href="/" className="flex items-center gap-2.5 rounded-control">
+      <Mark size={26} />
+      <span className="leading-tight">
+        <span className="block text-[15px] font-bold text-ink">AlumniTrack</span>
+        <span className="block text-[12px] text-muted">İstanbul Üniversitesi Mezun Ağı</span>
+      </span>
+    </Link>
+  );
+}
+
+function NavList({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
+  return (
+    <nav aria-label="Ana menü" className="flex flex-col gap-6">
+      {GROUPS.map((group) => (
+        <div key={group.label}>
+          <p className="mb-1 px-3 text-[12.5px] text-muted">{group.label}</p>
+          <ul className="flex flex-col gap-0.5">
+            {group.items.map(({ href, label, icon: Icon }) => {
+              const active = isActive(pathname, href);
+              return (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    onClick={onNavigate}
+                    aria-current={active ? "page" : undefined}
+                    className={
+                      "flex h-8 items-center gap-2.5 rounded-control px-3 text-sm transition-colors " +
+                      (active
+                        ? "bg-accent-soft font-medium text-accent-ink"
+                        : "text-ink hover:bg-raised")
+                    }
+                  >
+                    <Icon className={"h-4 w-4 " + (active ? "text-accent" : "text-muted")} strokeWidth={1.6} />
+                    {label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+function Account() {
+  return (
+    <div className="flex items-center gap-2">
+      <Link href="/login" className="btn-secondary btn-sm flex-1">Giriş yap</Link>
+      <Link href="/register" className="btn-primary btn-sm flex-1">Kayıt ol</Link>
+      <ThemeToggle />
+    </div>
+  );
+}
 
 export default function Navbar() {
+  const pathname = usePathname() || "/";
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    document.body.style.overflow = open ? "hidden" : "";
+  }, [open]);
+
+  const current = GROUPS.flatMap((g) => g.items).find((i) => isActive(pathname, i.href));
+
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-gray-200 dark:border-gray-800 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md transition-colors">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Link href="/" className="flex items-center gap-2 group">
-            <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform">
-              <GraduationCap className="w-6 h-6" />
-            </div>
-            <span className="font-bold text-lg tracking-tight bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-400 dark:to-indigo-300 bg-clip-text text-transparent">
-              AlumniTrack
-            </span>
-          </Link>
-          <span className="hidden md:inline-block px-2.5 py-0.5 text-xs font-medium rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-            İstanbul Üniversitesi
-          </span>
+    <>
+      {/* Masaüstü kenar çubuğu */}
+      <aside className="sticky top-0 hidden h-screen w-sidebar shrink-0 flex-col justify-between border-r border-line bg-ground px-3 py-6 lg:flex">
+        <div className="flex flex-col gap-8">
+          <div className="px-2">
+            <Wordmark />
+          </div>
+          <NavList pathname={pathname} />
         </div>
+        <Account />
+      </aside>
 
-        <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-gray-600 dark:text-gray-300">
-          <Link href="/alumni" className="hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-1.5 transition-colors">
-            <Users className="w-4 h-4" /> Mezunlar
-          </Link>
-          <Link href="/mentorship" className="hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-1.5 transition-colors">
-            <Award className="w-4 h-4" /> Mentorluk
-          </Link>
-          <Link href="/jobs" className="hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-1.5 transition-colors">
-            <Briefcase className="w-4 h-4" /> Kariyer & İlanlar
-          </Link>
-          <Link href="/events" className="hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-1.5 transition-colors">
-            <Calendar className="w-4 h-4" /> Etkinlikler
-          </Link>
-        </nav>
+      {/* Telefon üst çubuğu */}
+      <header className="sticky top-0 z-40 flex h-[52px] items-center justify-between border-b border-line bg-ground px-4 lg:hidden">
+        <Link href="/" className="flex items-center gap-2">
+          <Mark size={20} />
+          <span className="text-[15px] font-semibold text-ink">{current?.label ?? "AlumniTrack"}</span>
+        </Link>
+        <button
+          type="button"
+          className="btn-ghost btn-sm"
+          aria-expanded={open}
+          aria-controls="mobile-menu"
+          onClick={() => setOpen(true)}
+        >
+          <Menu className="h-4 w-4" /> Menü
+        </button>
+      </header>
 
-        <div className="flex items-center gap-3">
-          <ThemeToggle />
-          <Link
-            href="/login"
-            className="px-4 py-2 text-sm font-medium rounded-xl text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-          >
-            Giriş Yap
-          </Link>
-          <Link
-            href="/register"
-            className="px-4 py-2 text-sm font-medium rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-500/20 transition-all hover:shadow-lg hover:shadow-blue-500/30"
-          >
-            Kayıt Ol
-          </Link>
+      {open && (
+        <div id="mobile-menu" role="dialog" aria-modal="true" aria-label="Menü" className="fixed inset-0 z-50 flex flex-col bg-ground px-4 py-4 lg:hidden">
+          <div className="mb-6 flex items-center justify-between">
+            <Wordmark />
+            <button type="button" className="btn-ghost btn-sm" onClick={() => setOpen(false)} aria-label="Menüyü kapat">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto">
+            <NavList pathname={pathname} onNavigate={() => setOpen(false)} />
+          </div>
+          <Account />
         </div>
-      </div>
-    </header>
+      )}
+    </>
   );
 }
