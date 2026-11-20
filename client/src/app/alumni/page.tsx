@@ -321,6 +321,69 @@ export default function AlumniDirectoryPage() {
           </>
         )}
       </section>
+
+      {rows.length > 0 && (
+        <div className="mt-gap grid gap-gap md:grid-cols-3">
+          <Breakdown title="Bölümlere göre" items={countBy(rows, (r) => r.department)} total={rows.length} />
+          <Breakdown title="Şehirlere göre" items={countBy(rows, (r) => r.city)} total={rows.length} />
+          <section aria-labelledby="mentor-share" className="card card-pad flex flex-col">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 id="mentor-share" className="section-title">Mentorluk verenler</h2>
+              <span className="text-sm tabular-nums text-muted">
+                {rows.filter((r) => r.isMentor).length} / {rows.length}
+              </span>
+            </div>
+            <ul className="mt-3 flex flex-1 flex-col gap-2.5">
+              {rows
+                .filter((r) => r.isMentor)
+                .slice(0, 3)
+                .map((r) => (
+                  <li key={r.id}>
+                    <Link href={`/alumni/${r.id}`} className="flex items-center gap-2.5 text-sm hover:underline">
+                      <Avatar name={r.name} size={28} src={r.avatarUrl} />
+                      <span className="min-w-0 truncate">
+                        <span className="font-medium text-ink">{r.name}</span>
+                        <span className="text-muted"> · {r.company}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+            </ul>
+            <Link href="/mentorship" className="btn-secondary mt-4 w-full">
+              Tüm mentorlar
+            </Link>
+          </section>
+        </div>
+      )}
     </>
+  );
+}
+
+/** Satırları bir alana göre sayar, en kalabalıktan aza sıralar ("—" sona). */
+function countBy<T>(rows: T[], key: (r: T) => string): [string, number][] {
+  const map = new Map<string, number>();
+  for (const r of rows) map.set(key(r), (map.get(key(r)) ?? 0) + 1);
+  return Array.from(map.entries()).sort((a, b) => (a[0] === "—" ? 1 : b[0] === "—" ? -1 : b[1] - a[1]));
+}
+
+function Breakdown({ title, items, total }: { title: string; items: [string, number][]; total: number }) {
+  const id = `bd-${title.replace(/\s+/g, "-")}`;
+  return (
+    <section aria-labelledby={id} className="card card-pad">
+      <h2 id={id} className="section-title">{title}</h2>
+      <ul className="mt-3 flex flex-col gap-3">
+        {items.slice(0, 5).map(([label, n]) => (
+          <li key={label}>
+            <div className="flex justify-between text-sm">
+              <span className="text-ink">{label}</span>
+              <span className="tabular-nums text-muted">{n}</span>
+            </div>
+            <div className="mt-1 h-1 rounded-full bg-accent-track" aria-hidden="true">
+              <div className="h-1 rounded-full bg-accent" style={{ width: `${(n / total) * 100}%` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

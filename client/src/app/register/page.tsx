@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Mark from "@/components/Mark";
+import AuthAside from "@/components/AuthAside";
 import { api } from "@/lib/api";
 
 type FieldErrors = Record<string, string>;
@@ -84,8 +85,9 @@ export default function RegisterPage() {
   const errId = (name: string) => (fieldErrors[name] ? `${name}-error` : undefined);
 
   return (
-    <div className="mx-auto mt-8 w-full max-w-[400px]">
-      <div className="mb-6 flex items-center justify-center gap-2.5">
+    <div className="mt-8 grid w-full gap-gap lg:grid-cols-[420px_1fr]">
+      <div className="mx-auto w-full max-w-[420px]">
+      <div className="mb-6 flex items-center justify-center gap-2.5 lg:hidden">
         <Mark size={28} />
         <span className="text-[17px] font-semibold text-ink">AlumniTrack</span>
       </div>
@@ -178,7 +180,7 @@ export default function RegisterPage() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="ahmet@example.com"
+              placeholder="ahmet.yilmaz@ogr.iu.edu.tr"
               className="input"
               aria-invalid={Boolean(fieldErrors.email)}
               aria-describedby={errId("email")}
@@ -282,6 +284,8 @@ export default function RegisterPage() {
           Giriş yap
         </Link>
       </p>
+      </div>
+      <AuthAside />
     </div>
   );
 }

@@ -23,7 +23,7 @@ api.interceptors.request.use((config) => {
 export const MOCK_ALUMNI = [
   {
     id: "alumni-1",
-    email: "alumni.ahmet@example.com",
+    email: "alumni.ahmet@istanbul.edu.tr",
     role: "ALUMNI",
     isVerified: true,
     avatarUrl: null,
@@ -81,7 +81,7 @@ export const MOCK_ALUMNI = [
   },
   {
     id: "alumni-2",
-    email: "alumni.zeynep@example.com",
+    email: "alumni.zeynep@istanbul.edu.tr",
     role: "ALUMNI",
     isVerified: true,
     avatarUrl: null,
@@ -127,7 +127,7 @@ export const MOCK_ALUMNI = [
   },
   {
     id: "alumni-3",
-    email: "alumni.mehmet@example.com",
+    email: "alumni.mehmet@istanbul.edu.tr",
     role: "ALUMNI",
     isVerified: true,
     avatarUrl: null,
@@ -170,7 +170,7 @@ export const MOCK_ALUMNI = [
   },
   {
     id: "alumni-4",
-    email: "alumni.elif@example.com",
+    email: "alumni.elif@istanbul.edu.tr",
     role: "ALUMNI",
     isVerified: true,
     avatarUrl: null,

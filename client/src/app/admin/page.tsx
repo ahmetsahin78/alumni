@@ -45,7 +45,7 @@ const MOCK_STATS = {
 const MOCK_PENDING_USERS = [
   {
     id: "p-1",
-    email: "berkay.k@example.com",
+    email: "berkay.k@istanbul.edu.tr",
     role: "ALUMNI",
     isVerified: false,
     createdAt: "2026-11-14T09:20:00Z",
@@ -60,7 +60,7 @@ const MOCK_PENDING_USERS = [
   },
   {
     id: "p-2",
-    email: "selin.t@example.com",
+    email: "selin.t@istanbul.edu.tr",
     role: "ALUMNI",
     isVerified: false,
     createdAt: "2026-11-18T16:05:00Z",
