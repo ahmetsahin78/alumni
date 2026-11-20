@@ -14,7 +14,6 @@ const MOCK_JOBS = [
     industry: "Teknoloji",
     description: "Ekibimize katılacak hevesli Junior Backend Geliştirici arıyoruz. Node.js ve SQL deneyimi olan mezunlar önceliklidir.",
     requirements: "Node.js/TypeScript temeli, REST API kavramları, Git bilgisi.",
-    applicationUrl: "https://example.com/apply-1",
     salaryRange: "₺45.000 - ₺60.000",
     author: {
       profile: { firstName: "Ahmet", lastName: "Yılmaz" },
@@ -31,7 +30,6 @@ const MOCK_JOBS = [
     industry: "Teknoloji",
     description: "Büyük veri projelerinde görev alacak, Python ve SQL bilen 3. ve 4. sınıf öğrencileri için staj imkanı.",
     requirements: "Python (Pandas, Numpy), Temel SQL bilgisi, problem çözme becerisi.",
-    applicationUrl: "https://example.com/apply-2",
     salaryRange: "Ücretli Staj",
     author: {
       profile: { firstName: "Elif", lastName: "Aydın" },
@@ -48,7 +46,6 @@ const MOCK_JOBS = [
     industry: "Finans",
     description: "FinTech ürün süreçlerinin operasyonel yönetiminde çalışacak, dinamik takım arkadaşı arıyoruz.",
     requirements: "İktisat veya Mühendislik mezunu, akıcı İngilizce, analitik düşünme.",
-    applicationUrl: "https://example.com/apply-3",
     salaryRange: "£38,000 - £48,000 / yıl",
     author: {
       profile: { firstName: "Zeynep", lastName: "Kaya" },

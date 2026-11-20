@@ -222,13 +222,11 @@ textarea.form-control { height: auto; min-height: 140px; padding: 8px 12px; line
   }
   .mobilebar .wordmark { padding: 0; }
   .mobilebar .wordmark small { display: none; }
-  .mobilebar details { position: relative; }
-  .mobilebar summary { list-style: none; cursor: pointer; }
-  .mobilebar summary::-webkit-details-marker { display: none; }
-  .mobilebar details[open] .nav {
-    position: fixed; inset: 52px 0 0 0; margin: 0; padding: 16px;
-    background: var(--ground); overflow-y: auto;
+  .mobile-nav:not([hidden]) {
+    position: fixed; inset: 52px 0 0 0; z-index: 19;
+    padding: 16px; background: var(--ground); overflow-y: auto;
   }
+  .mobile-nav .nav { margin-top: 0; }
   .main { padding: 24px 16px; }
   .footer { padding: 0 16px 24px; }
   .page-title { font-size: 24px; }

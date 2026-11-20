@@ -156,6 +156,16 @@ export class UserViews {
         <a href="/users/new" class="btn btn-primary">Yeni kullanıcı</a>
       </div>
 
+      <section class="card kpi-strip" aria-label="Rollere göre kullanıcılar" style="margin-bottom:var(--gap)">
+        ${(["Alumni", "Student", "Faculty", "Admin"] as const)
+          .map((role) => {
+            const n = users.filter((u) => u.role === role).length;
+            const share = users.length ? Math.round((n / users.length) * 100) : 0;
+            return `<div class="kpi"><p class="kpi-label">${ROLE_LABEL[role]}</p><p class="kpi-value">${n}</p><p class="kpi-note">listedekilerin %${share}'i</p></div>`;
+          })
+          .join("")}
+      </section>
+
       <form method="GET" action="/users" class="toolbar" role="search">
         <label for="search" class="form-label" style="position:absolute;left:-9999px">Kullanıcı ara</label>
         <input type="search" id="search" name="search" class="form-control" placeholder="İsim, e-posta veya bölüm" value="${esc(search)}">

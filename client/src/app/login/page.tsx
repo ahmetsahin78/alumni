@@ -4,13 +4,14 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Mark from "@/components/Mark";
+import AuthAside from "@/components/AuthAside";
 import { api } from "@/lib/api";
 
 type FieldErrors = Record<string, string>;
 
 const DEMO_ACCOUNTS = [
   { label: "Yönetici", email: "admin@istanbul.edu.tr" },
-  { label: "Mezun (Ahmet)", email: "alumni.ahmet@example.com" },
+  { label: "Mezun (Ahmet)", email: "alumni.ahmet@istanbul.edu.tr" },
   { label: "Öğrenci (Can)", email: "student.can@istanbul.edu.tr" },
 ];
 
@@ -59,8 +60,9 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="mx-auto mt-8 w-full max-w-[400px]">
-      <div className="mb-6 flex items-center justify-center gap-2.5">
+    <div className="mt-8 grid w-full gap-gap lg:grid-cols-[420px_1fr]">
+      <div className="mx-auto w-full max-w-[420px]">
+      <div className="mb-6 flex items-center justify-center gap-2.5 lg:hidden">
         <Mark size={28} />
         <span className="text-[17px] font-semibold text-ink">AlumniTrack</span>
       </div>
@@ -157,6 +159,8 @@ export default function LoginPage() {
           Kayıt ol
         </Link>
       </p>
+      </div>
+      <AuthAside />
     </div>
   );
 }

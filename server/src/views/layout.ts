@@ -106,11 +106,10 @@ export function renderLayout(content: string, options: LayoutOptions): string {
 
     <header class="mobilebar">
       ${WORDMARK}
-      <details>
-        <summary class="btn btn-secondary btn-sm">Menü</summary>
-        ${renderNav(activeNav)}
-      </details>
+      <button type="button" class="btn btn-secondary btn-sm" aria-expanded="false" aria-controls="mobile-nav"
+        onclick="var m=document.getElementById('mobile-nav');var o=m.hidden;m.hidden=!o;this.setAttribute('aria-expanded',String(o));this.textContent=o?'Kapat':'Menü';">Menü</button>
     </header>
+    <div id="mobile-nav" class="mobile-nav" hidden>${renderNav(activeNav)}</div>
 
     <div class="content">
       <main class="main">
