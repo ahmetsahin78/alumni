@@ -1,147 +1,255 @@
 import Link from "next/link";
-import { 
-  Users, 
-  Search, 
-  Award, 
-  Briefcase, 
-  Calendar, 
-  BarChart3, 
-  ShieldCheck, 
-  ArrowRight,
-  GraduationCap
-} from "lucide-react";
+import Avatar from "@/components/Avatar";
+
+/* ------------------------------------------------------------------
+ * Örnek veri (backend panosu hazır olana kadar). Ekrandaki her sayı
+ * aşağıdaki dizilerden hesaplanır; ayrıca yazılmış sayı yoktur.
+ * ------------------------------------------------------------------ */
+
+/** Mezuniyet yılına göre kayıtlı mezun sayısı ve mentorluk veren mezunlar. */
+const COHORTS = [
+  { year: 2016, total: 4, mentors: 2 },
+  { year: 2017, total: 5, mentors: 1 },
+  { year: 2018, total: 6, mentors: 2 },
+  { year: 2019, total: 5, mentors: 1 },
+  { year: 2020, total: 7, mentors: 2 },
+  { year: 2021, total: 6, mentors: 1 },
+  { year: 2022, total: 8, mentors: 0 },
+  { year: 2023, total: 7, mentors: 0 },
+  { year: 2024, total: 6, mentors: 0 },
+  { year: 2025, total: 9, mentors: 0 },
+];
+
+/** Bu hafta ağa katılan mezunlar (yukarıdaki toplamların içindedir). */
+const NEW_MEMBERS = [
+  { id: "n1", name: "Elif Yılmaz", department: "Bilgisayar Mühendisliği", year: 2025, role: "Backend Developer, Trendyol" },
+  { id: "n2", name: "Burak Aydın", department: "İktisat", year: 2025, role: "Analist, Garanti BBVA" },
+  { id: "n3", name: "Selin Koç", department: "Hukuk", year: 2025, role: "Stajyer avukat, Koç Hukuk" },
+  { id: "n4", name: "Murat Şen", department: "İşletme", year: 2024, role: "Ürün uzmanı, Getir" },
+  { id: "n5", name: "Deniz Arslan", department: "Matematik", year: 2022, role: "Veri bilimci, Insider" },
+];
+
+/** Açık ilanlar, en yeniden eskiye. */
+const OPEN_JOBS = [
+  { id: "j1", title: "Junior Backend Developer", company: "Trendyol", city: "İstanbul", daysAgo: 1 },
+  { id: "j2", title: "Finans stajyeri", company: "Akbank", city: "İstanbul", daysAgo: 2 },
+  { id: "j3", title: "Ürün yöneticisi", company: "FinScale", city: "Londra", daysAgo: 4 },
+  { id: "j4", title: "Hukuk müşaviri yardımcısı", company: "Demir Hukuk Bürosu", city: "Ankara", daysAgo: 6 },
+  { id: "j5", title: "Veri analisti", company: "Global Analytics", city: "İstanbul", daysAgo: 11 },
+  { id: "j6", title: "Frontend Developer", company: "TechCorp", city: "Uzaktan", daysAgo: 15 },
+  { id: "j7", title: "Makine öğrenmesi stajyeri", company: "Insider", city: "İstanbul", daysAgo: 21 },
+];
+
+/** Önümüzdeki 30 gündeki etkinlikler. */
+const UPCOMING_EVENTS = [
+  { id: "e1", title: "Mezunlar buluşması 2026", place: "Beyazıt, Merkez Kampüs", day: "28", month: "Kas", time: "18:30" },
+  { id: "e2", title: "Kariyer sohbeti: ilk iş", place: "Çevrim içi", day: "4", month: "Ara", time: "20:00" },
+  { id: "e3", title: "Hukuk mezunları kahvaltısı", place: "Avcılar Kampüsü", day: "13", month: "Ara", time: "10:00" },
+];
+
+const fmt = (n: number) => n.toLocaleString("tr-TR");
 
 export default function HomePage() {
-  const features = [
-    {
-      icon: Users,
-      title: "Kapsamlı Mezun Profilleri",
-      desc: "Mevcut şirket, pozisyon, sektör, yetenek seti ve doğrulanmış akademik geçmiş detayları tek profil altında.",
-    },
-    {
-      icon: Search,
-      title: "Akıllı Arama ve Filtreleme",
-      desc: "Mezunları konuma, mezuniyet yılına, sektöre veya mevcut çalıştığı şirkete göre saniyeler içinde bulun.",
-    },
-    {
-      icon: Award,
-      title: "Mentorluk & Kariyer Ağı",
-      desc: "Mevcut öğrenciler ile sektör deneyimli mezunlar arasında toplantı talepleri ve rehberlik köprüsü kurun.",
-    },
-    {
-      icon: Briefcase,
-      title: "İş & Staj Portalı",
-      desc: "Mezun topluluğuna özel şirket içi ve dışı staj, tam zamanlı ve hibrit kariyer fırsatlarını paylaşın.",
-    },
-    {
-      icon: Calendar,
-      title: "Etkinlik & Buluşma Yönetimi",
-      desc: "Mezunlar günü, seminerler ve networking toplantıları düzenleyin; RSVP katılım durumlarını takip edin.",
-    },
-    {
-      icon: BarChart3,
-      title: "Yönetici & İstatistik Paneli",
-      desc: "İstihdam oranları, sektör dağılım grafikleri ve mezun doğrulama onay akışlarını anlık izleyin.",
-    },
-  ];
+  const totalAlumni = COHORTS.reduce((sum, c) => sum + c.total, 0);
+  const totalMentors = COHORTS.reduce((sum, c) => sum + c.mentors, 0);
+  const newThisWeek = NEW_MEMBERS.length;
+  const newJobsThisWeek = OPEN_JOBS.filter((j) => j.daysAgo <= 7).length;
+  const latestJobs = OPEN_JOBS.slice(0, 4);
+  const maxCohort = Math.max(...COHORTS.map((c) => c.total));
+  const busiest = COHORTS.reduce((a, b) => (b.total >= a.total ? b : a));
+  const firstYear = COHORTS[0].year;
+  const lastYear = COHORTS[COHORTS.length - 1].year;
 
   return (
-    <div className="flex flex-col items-center">
-      {/* Hero Section */}
-      <section className="w-full py-20 md:py-28 px-4 text-center bg-gradient-to-b from-blue-50/50 via-white to-transparent dark:from-blue-950/20 dark:via-slate-950 dark:to-slate-950 border-b border-gray-100 dark:border-gray-800">
-        <div className="max-w-4xl mx-auto space-y-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-            <GraduationCap className="w-4 h-4" />
-            <span>İstanbul Üniversitesi Mezunları Tek Çatı Altında</span>
-          </div>
-
-          <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
-            Geleceği Şekillendiren <br className="hidden sm:inline" />
-            <span className="bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 bg-clip-text text-transparent">
-              Güçlü Mezun Topluluğu
-            </span>
-          </h1>
-
-          <p className="text-lg md:text-xl text-slate-600 dark:text-slate-400 max-w-2xl mx-auto leading-relaxed">
-            Kariyer takibi, mentorluk bağlantıları, özel iş fırsatları ve kurumsal istatistikleri bir araya getiren yeni nesil mezun takip sistemi.
+    <>
+      <header className="page-head">
+        <div>
+          <h1 className="page-title">Ağda bu hafta</h1>
+          <p className="page-sub">
+            {fmt(newThisWeek)} yeni mezun katıldı, {fmt(newJobsThisWeek)} yeni ilan yayında.
           </p>
+        </div>
+        <Link href="/alumni" className="btn-primary">
+          Mezun dizinine git
+        </Link>
+      </header>
 
-          <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
-            <Link
-              href="/register"
-              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl font-medium text-white bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-500/25 hover:shadow-xl hover:shadow-blue-500/35 transition-all transform hover:-translate-y-0.5"
-            >
-              Topluluğa Katıl
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-            <Link
-              href="/alumni"
-              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all"
-            >
-              <Search className="w-4 h-4" />
-              Mezunları Keşfet
-            </Link>
+      <section aria-labelledby="ozet-baslik" className="mb-gap">
+        <h2 id="ozet-baslik" className="sr-only">
+          Özet
+        </h2>
+        <div className="kpi-strip">
+          <div className="kpi">
+            <p className="kpi-label">Kayıtlı mezun</p>
+            <p className="kpi-value">{fmt(totalAlumni)}</p>
+            <p className="kpi-note">bu hafta +{fmt(newThisWeek)}</p>
+          </div>
+          <div className="kpi">
+            <p className="kpi-label">Açık ilan</p>
+            <p className="kpi-value">{fmt(OPEN_JOBS.length)}</p>
+            <p className="kpi-note">son 7 günde {fmt(newJobsThisWeek)} yeni</p>
+          </div>
+          <div className="kpi">
+            <p className="kpi-label">Aktif mentor</p>
+            <p className="kpi-value">{fmt(totalMentors)}</p>
+            <p className="kpi-note">her {fmt(Math.round(totalAlumni / totalMentors))} mezundan biri</p>
+          </div>
+          <div className="kpi">
+            <p className="kpi-label">Yaklaşan etkinlik</p>
+            <p className="kpi-value">{fmt(UPCOMING_EVENTS.length)}</p>
+            <p className="kpi-note">önümüzdeki 30 gün</p>
           </div>
         </div>
       </section>
 
-      {/* Feature Grid */}
-      <section className="w-full max-w-7xl mx-auto py-20 px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-2xl mx-auto mb-16 space-y-3">
-          <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Neden Alumni Tracking System?
-          </h2>
-          <p className="text-slate-600 dark:text-slate-400 text-sm md:text-base">
-            Eğitim hayatından profesyonel iş dünyasına kadar mezunlar ve öğrenciler arasındaki köprüyü güçlendiren modern modüller.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {features.map((f, i) => {
-            const Icon = f.icon;
-            return (
-              <div
-                key={i}
-                className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm hover:shadow-md hover:border-blue-500/50 transition-all group"
-              >
-                <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
-                  <Icon className="w-6 h-6" />
-                </div>
-                <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-2">
-                  {f.title}
-                </h3>
-                <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">
-                  {f.desc}
-                </p>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Verification Banner */}
-      <section className="w-full max-w-7xl mx-auto pb-20 px-4 sm:px-6 lg:px-8">
-        <div className="rounded-3xl bg-gradient-to-r from-blue-600 to-indigo-700 p-8 sm:p-12 text-white flex flex-col md:flex-row items-center justify-between gap-8 shadow-xl shadow-blue-500/10">
-          <div className="space-y-3 text-center md:text-left max-w-xl">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/20 backdrop-blur-sm">
-              <ShieldCheck className="w-4 h-4" />
-              Doğrulanmış Üniversite Ağı
+      <div className="grid gap-gap lg:grid-cols-[1fr_360px]">
+        <div className="flex min-w-0 flex-col gap-gap">
+          {/* İmza öğesi: mezuniyet yılı şeridi */}
+          <section aria-labelledby="serit-baslik" className="card card-pad">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h2 id="serit-baslik" className="section-title">
+                Mezuniyet yılı şeridi
+              </h2>
+              <p className="text-[13px] text-muted tabular-nums">
+                {firstYear}–{lastYear} · {fmt(totalAlumni)} mezun
+              </p>
             </div>
-            <h3 className="text-2xl sm:text-3xl font-bold">
-              Kariyer Yolculuğunuzu Mezun Ağıyla Hızlandırın
-            </h3>
-            <p className="text-blue-100 text-sm sm:text-base">
-              İstanbul Üniversitesi mezunlar veri tabanına dahil olun, öğrencilere mentorluk yapın veya yeni kariyer fırsatlarını yakalayın.
+            <p className="mt-1 text-sm text-muted">
+              Her kare bir mezun. En kalabalık dönem {busiest.year}, {fmt(busiest.total)} kişiyle.
             </p>
-          </div>
-          <Link
-            href="/register"
-            className="px-6 py-3.5 rounded-xl font-semibold bg-white text-blue-600 hover:bg-blue-50 transition-all shadow-md shrink-0"
-          >
-            Hemen Üye Olun
-          </Link>
+
+            <div
+              role="img"
+              aria-label={`Mezuniyet yılına göre mezun sayısı: ${COHORTS.map((c) => `${c.year} ${c.total}`).join(", ")}`}
+              className="mt-6 grid grid-cols-10 items-end gap-1 sm:gap-2"
+            >
+              {COHORTS.map((c) => {
+                const fresh = NEW_MEMBERS.filter((m) => m.year === c.year).length;
+                return (
+                  <div key={c.year} className="flex flex-col items-center">
+                    <span className="mb-2 text-[12px] font-medium tabular-nums text-ink">{c.total}</span>
+                    <div
+                      className="flex flex-col-reverse items-center gap-[3px]"
+                      style={{ minHeight: `calc(${maxCohort} * 15px)` }}
+                    >
+                      {Array.from({ length: c.total }, (_, i) => (
+                        <span
+                          key={i}
+                          className={`block h-[10px] w-[10px] rounded-[2px] sm:h-3 sm:w-3 ${
+                            i >= c.total - fresh ? "bg-accent" : "bg-accent-track"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <span className="mt-2 border-t border-rule pt-2 text-[12px] tabular-nums text-muted">
+                      <span className="sm:hidden">’{String(c.year).slice(2)}</span>
+                      <span className="max-sm:hidden">{c.year}</span>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-muted">
+              <span className="inline-flex items-center gap-2">
+                <span className="h-3 w-3 rounded-[2px] bg-accent-track" aria-hidden="true" />
+                Kayıtlı mezun
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <span className="h-3 w-3 rounded-[2px] bg-accent" aria-hidden="true" />
+                Bu hafta katıldı ({fmt(newThisWeek)})
+              </span>
+            </div>
+          </section>
+
+          <section aria-labelledby="yeni-baslik" className="card">
+            <div className="flex items-baseline justify-between gap-4 px-6 pb-3 pt-5 max-sm:px-4">
+              <h2 id="yeni-baslik" className="section-title">
+                Bu hafta katılanlar
+              </h2>
+              <Link href="/alumni" className="text-sm text-accent hover:underline">
+                Dizinde gör
+              </Link>
+            </div>
+            <ul>
+              {NEW_MEMBERS.map((m) => (
+                <li
+                  key={m.id}
+                  className="flex min-h-16 items-center gap-3 border-t border-rule px-6 py-3 max-sm:px-4"
+                >
+                  <Avatar name={m.name} size={32} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-ink">{m.name}</p>
+                    <p className="truncate text-[13px] text-muted">{m.role}</p>
+                  </div>
+                  <p className="text-right text-[13px] text-muted max-sm:hidden">{m.department}</p>
+                  <span className="w-12 text-right text-[13px] tabular-nums text-muted">{m.year}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
-      </section>
-    </div>
+
+        <aside className="flex min-w-0 flex-col gap-gap">
+          <section aria-labelledby="ilan-baslik" className="card">
+            <h2 id="ilan-baslik" className="section-title px-6 pb-3 pt-5 max-sm:px-4">
+              Yeni ilanlar
+            </h2>
+            <ul>
+              {latestJobs.map((j) => (
+                <li key={j.id} className="border-t border-rule">
+                  <Link
+                    href="/jobs"
+                    className="block px-6 py-3 transition-colors hover:bg-raised max-sm:px-4"
+                  >
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="truncate text-sm font-medium text-ink">{j.title}</span>
+                      <span className="shrink-0 text-[12px] tabular-nums text-muted">
+                        {j.daysAgo === 1 ? "dün" : `${j.daysAgo} gün önce`}
+                      </span>
+                    </span>
+                    <span className="mt-0.5 block truncate text-[13px] text-muted">
+                      {j.company} · {j.city}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <div className="border-t border-rule px-6 py-4 max-sm:px-4">
+              <Link href="/jobs" className="btn-secondary w-full">
+                Tüm ilanlar ({fmt(OPEN_JOBS.length)})
+              </Link>
+            </div>
+          </section>
+
+          <section aria-labelledby="etkinlik-baslik" className="card">
+            <h2 id="etkinlik-baslik" className="section-title px-6 pb-3 pt-5 max-sm:px-4">
+              Yaklaşan etkinlikler
+            </h2>
+            <ul>
+              {UPCOMING_EVENTS.map((e) => (
+                <li key={e.id} className="border-t border-rule">
+                  <Link
+                    href="/events"
+                    className="flex items-center gap-4 px-6 py-3 transition-colors hover:bg-raised max-sm:px-4"
+                  >
+                    <span className="flex w-10 shrink-0 flex-col items-center leading-none">
+                      <span className="text-[20px] font-semibold tabular-nums text-accent">{e.day}</span>
+                      <span className="mt-1 text-[12px] text-muted">{e.month}</span>
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium text-ink">{e.title}</span>
+                      <span className="mt-0.5 block truncate text-[13px] text-muted">
+                        {e.place} · <span className="tabular-nums">{e.time}</span>
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </aside>
+      </div>
+    </>
   );
 }

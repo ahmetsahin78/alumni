@@ -2,18 +2,32 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { 
-  Search, 
-  Filter, 
-  Award, 
-  CheckCircle2, 
-  GraduationCap, 
-  Briefcase, 
-  MapPin, 
-  X,
-  ArrowRight
-} from "lucide-react";
+import { Search } from "lucide-react";
 import { api, MOCK_ALUMNI } from "@/lib/api";
+import Avatar from "@/components/Avatar";
+
+const DEPARTMENTS = ["Bilgisayar Mühendisliği", "İktisat", "Hukuk", "Matematik", "İşletme"];
+const YEARS = ["2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017"];
+const INDUSTRIES = ["Teknoloji", "Finans", "Hukuk / Danışmanlık", "Sağlık"];
+
+/** Listede gösterilecek alanları tek yerde türetir. */
+function summarize(alumni: any) {
+  const p = alumni.profile ?? {};
+  const name = `${p.firstName ?? ""} ${p.lastName ?? ""}`.trim();
+  const job =
+    alumni.workExperiences?.find((w: any) => w.isCurrent) ?? alumni.workExperiences?.[0];
+  const edu = alumni.academicHistories?.[0];
+  return {
+    name,
+    title: job?.position || p.headline || "İstanbul Üniversitesi mezunu",
+    company: job?.company || "—",
+    department: edu?.department || "—",
+    year: edu?.graduationYear ?? "—",
+    city: p.location ? String(p.location).split(",")[0] : "—",
+    isMentor: Boolean(p.isMentor),
+    avatarUrl: alumni.avatarUrl ?? null,
+  };
+}
 
 export default function AlumniDirectoryPage() {
   const [alumniList, setAlumniList] = useState<any[]>(MOCK_ALUMNI);
@@ -26,6 +40,7 @@ export default function AlumniDirectoryPage() {
 
   useEffect(() => {
     fetchAlumni();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedDept, selectedYear, selectedIndustry, onlyMentors]);
 
   const fetchAlumni = async () => {
@@ -42,7 +57,7 @@ export default function AlumniDirectoryPage() {
       if (res.data?.data && res.data.data.length > 0) {
         setAlumniList(res.data.data);
       } else {
-        // Filter mock data locally if API returned empty or during dev
+        // API boş döndüyse (ya da geliştirme ortamındaysak) örnek veriyi yerelde süz
         let filtered = [...MOCK_ALUMNI];
         if (searchTerm) {
           const q = searchTerm.toLowerCase();
@@ -70,7 +85,7 @@ export default function AlumniDirectoryPage() {
         setAlumniList(filtered);
       }
     } catch (error) {
-      // Fallback to local filter of mock data
+      // API'ye ulaşılamazsa örnek veriyi yerelde süz
       let filtered = [...MOCK_ALUMNI];
       if (searchTerm) {
         const q = searchTerm.toLowerCase();
@@ -110,244 +125,202 @@ export default function AlumniDirectoryPage() {
     setAlumniList(MOCK_ALUMNI);
   };
 
+  const hasFilters = Boolean(searchTerm || selectedDept || selectedYear || selectedIndustry || onlyMentors);
+  const rows = alumniList.map((a) => ({ id: a.id, ...summarize(a) }));
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-      {/* Header */}
-      <div className="space-y-2">
-        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-          Mezun Rehberi ve Akıllı Arama
-        </h1>
-        <p className="text-slate-600 dark:text-slate-400 text-sm md:text-base">
-          İstanbul Üniversitesi mezunlarını departman, mezuniyet yılı, sektör veya mevcut şirketlerine göre keşfedin.
-        </p>
+    <>
+      <div className="page-head">
+        <div>
+          <h1 className="page-title">Mezun dizini</h1>
+          <p className="page-sub">
+            İÜ mezunlarını bölüme, mezuniyet yılına ya da çalıştığı sektöre göre bul.
+          </p>
+        </div>
+        <Link href="/mentorship" className="btn-secondary">
+          Mentorları gör
+        </Link>
       </div>
 
-      {/* Search & Filters Card */}
-      <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
-        <form onSubmit={handleSearchSubmit} className="flex gap-3">
-          <div className="relative flex-1">
-            <Search className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="İsim, unvan, şirket, departman veya anahtar kelime ile arayın..."
-              className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm"
-            />
-          </div>
-          <button
-            type="submit"
-            className="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm transition-colors shrink-0 shadow-sm shadow-blue-500/20"
-          >
-            Ara
-          </button>
-        </form>
-
-        {/* Filter Dropdowns */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-          <div>
-            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">
-              Bölüm / Departman
-            </label>
-            <select
-              value={selectedDept}
-              onChange={(e) => setSelectedDept(e.target.value)}
-              className="w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">Tüm Bölümler</option>
-              <option value="Bilgisayar Mühendisliği">Bilgisayar Mühendisliği</option>
-              <option value="İktisat">İktisat</option>
-              <option value="Hukuk">Hukuk</option>
-              <option value="Matematik">Matematik</option>
-              <option value="İşletme">İşletme</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">
-              Mezuniyet Yılı
-            </label>
-            <select
-              value={selectedYear}
-              onChange={(e) => setSelectedYear(e.target.value)}
-              className="w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">Tüm Yıllar</option>
-              <option value="2024">2024</option>
-              <option value="2023">2023</option>
-              <option value="2022">2022</option>
-              <option value="2021">2021</option>
-              <option value="2020">2020</option>
-              <option value="2019">2019</option>
-              <option value="2018">2018</option>
-              <option value="2017">2017</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">
-              Sektör
-            </label>
-            <select
-              value={selectedIndustry}
-              onChange={(e) => setSelectedIndustry(e.target.value)}
-              className="w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">Tüm Sektörler</option>
-              <option value="Teknoloji">Teknoloji</option>
-              <option value="Finans">Finans</option>
-              <option value="Hukuk / Danışmanlık">Hukuk / Danışmanlık</option>
-              <option value="Sağlık">Sağlık</option>
-            </select>
-          </div>
-
-          <div className="flex items-center sm:justify-center pt-5">
-            <label className="flex items-center gap-2 cursor-pointer select-none text-xs font-medium text-slate-700 dark:text-slate-300">
-              <input
-                type="checkbox"
-                checked={onlyMentors}
-                onChange={(e) => setOnlyMentors(e.target.checked)}
-                className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500"
-              />
-              <Award className="w-4 h-4 text-emerald-500" />
-              Yalnızca Mentorlar
-            </label>
-          </div>
+      {/* Arama ve filtre çubuğu */}
+      <form
+        onSubmit={handleSearchSubmit}
+        role="search"
+        className="mb-4 flex flex-wrap items-center gap-3"
+      >
+        <div className="relative w-full sm:w-[300px]">
+          <Search
+            size={16}
+            strokeWidth={1.6}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            enterKeyHint="search"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="İsim, unvan, şirket veya bölüm"
+            aria-label="Mezun ara"
+            className="input pl-9"
+          />
         </div>
+        <button type="submit" className="sr-only">
+          Ara
+        </button>
 
-        {(searchTerm || selectedDept || selectedYear || selectedIndustry || onlyMentors) && (
-          <div className="flex items-center justify-between pt-2 text-xs">
-            <span className="text-slate-500 dark:text-slate-400">
-              {alumniList.length} mezun bulundu
-            </span>
-            <button
-              onClick={clearFilters}
-              className="inline-flex items-center gap-1 text-red-500 hover:text-red-600 font-medium"
-            >
-              <X className="w-3.5 h-3.5" /> Filtreleri Temizle
+        <select
+          value={selectedDept}
+          onChange={(e) => setSelectedDept(e.target.value)}
+          aria-label="Bölüm"
+          className="input w-auto max-sm:flex-1"
+        >
+          <option value="">Tüm bölümler</option>
+          {DEPARTMENTS.map((d) => (
+            <option key={d} value={d}>
+              {d}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={selectedYear}
+          onChange={(e) => setSelectedYear(e.target.value)}
+          aria-label="Mezuniyet yılı"
+          className="input w-auto tabular-nums max-sm:flex-1"
+        >
+          <option value="">Tüm yıllar</option>
+          {YEARS.map((y) => (
+            <option key={y} value={y}>
+              {y}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={selectedIndustry}
+          onChange={(e) => setSelectedIndustry(e.target.value)}
+          aria-label="Sektör"
+          className="input w-auto max-sm:flex-1"
+        >
+          <option value="">Tüm sektörler</option>
+          {INDUSTRIES.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
+
+        <label className="flex h-9 cursor-pointer select-none items-center gap-2 text-sm text-ink">
+          <input
+            type="checkbox"
+            checked={onlyMentors}
+            onChange={(e) => setOnlyMentors(e.target.checked)}
+            className="h-4 w-4 rounded border-control accent-[var(--accent)]"
+          />
+          Yalnızca mentorlar
+        </label>
+
+        <div className="ml-auto flex items-center gap-3">
+          {hasFilters && (
+            <button type="button" onClick={clearFilters} className="btn-ghost btn-sm">
+              Filtreleri temizle
+            </button>
+          )}
+          <span className="text-sm text-muted tabular-nums" aria-live="polite">
+            {loading ? "Yükleniyor…" : `${rows.length} mezun`}
+          </span>
+        </div>
+      </form>
+
+      <section aria-labelledby="alumni-list-title" className="card overflow-hidden">
+        <h2 id="alumni-list-title" className="sr-only">
+          Mezun listesi
+        </h2>
+
+        {rows.length === 0 ? (
+          <div className="card-pad flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted">Aradığın ölçütlere uyan mezun yok.</p>
+            <button type="button" onClick={clearFilters} className="btn-secondary">
+              Filtreleri temizle
             </button>
           </div>
-        )}
-      </div>
-
-      {/* Alumni Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {alumniList.map((alumni) => {
-          const currentJob = alumni.workExperiences?.[0];
-          const latestEdu = alumni.academicHistories?.[0];
-          const initials = `${alumni.profile.firstName?.[0] || ""}${alumni.profile.lastName?.[0] || ""}`;
-
-          return (
-            <div
-              key={alumni.id}
-              className="flex flex-col justify-between p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md hover:border-blue-500/40 transition-all group"
-            >
-              <div className="space-y-4">
-                {/* Card Header */}
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white font-bold text-base shadow-md">
-                      {initials}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <h3 className="font-semibold text-slate-900 dark:text-white text-base group-hover:text-blue-600 transition-colors">
-                          {alumni.profile.firstName} {alumni.profile.lastName}
-                        </h3>
-                        {alumni.isVerified && (
-                          <span title="Doğrulanmış Mezun">
-                            <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
-                          </span>
-                        )}
-                      </div>
-                      {alumni.profile.location && (
-                        <p className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-                          <MapPin className="w-3 h-3" /> {alumni.profile.location}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {alumni.profile.isMentor && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                      <Award className="w-3 h-3" /> Mentor
-                    </span>
-                  )}
-                </div>
-
-                {/* Headline */}
-                <p className="text-xs font-medium text-slate-700 dark:text-slate-300 line-clamp-2">
-                  {alumni.profile.headline || "İstanbul Üniversitesi Mezunu"}
-                </p>
-
-                {/* Academic & Work info */}
-                <div className="space-y-1.5 pt-2 text-xs text-slate-600 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800">
-                  {currentJob && (
-                    <div className="flex items-center gap-2">
-                      <Briefcase className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                      <span className="truncate">
-                        <strong>{currentJob.position}</strong> — {currentJob.company}
-                      </span>
-                    </div>
-                  )}
-                  {latestEdu && (
-                    <div className="flex items-center gap-2">
-                      <GraduationCap className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                      <span className="truncate">
-                        {latestEdu.department} ({latestEdu.graduationYear})
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Skills tags */}
-                {alumni.skills && alumni.skills.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-2">
-                    {alumni.skills.slice(0, 4).map((s: any, idx: number) => (
-                      <span
-                        key={idx}
-                        className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
-                      >
-                        {s.skill?.name || s.name}
-                      </span>
-                    ))}
-                    {alumni.skills.length > 4 && (
-                      <span className="text-[10px] text-slate-400 self-center">
-                        +{alumni.skills.length - 4}
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Action Button */}
-              <div className="pt-5 mt-4 border-t border-slate-100 dark:border-slate-800">
-                <Link
-                  href={`/alumni/${alumni.id}`}
-                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 text-slate-800 dark:text-slate-200 text-xs font-semibold transition-all group-hover:bg-blue-600 group-hover:text-white"
-                >
-                  Profili İncele
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
+        ) : (
+          <>
+            {/* Geniş ekran: tablo */}
+            <div className="hidden overflow-x-auto sm:block">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th className="w-[34%]">Mezun</th>
+                    <th>Bölüm</th>
+                    <th className="num">Mezuniyet</th>
+                    <th>Şirket</th>
+                    <th>Şehir</th>
+                    <th>
+                      <span className="sr-only">Profil</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.id}>
+                      <td className="h-16">
+                        <div className="flex items-center gap-3">
+                          <Avatar name={r.name} size={32} src={r.avatarUrl} />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="truncate font-semibold text-ink">{r.name}</span>
+                              {r.isMentor && <span className="pill-accent">Mentor</span>}
+                            </div>
+                            <div className="truncate text-[13px] text-muted">{r.title}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td>{r.department}</td>
+                      <td className="num">{r.year}</td>
+                      <td>{r.company}</td>
+                      <td>{r.city}</td>
+                      <td className="text-right">
+                        <Link
+                          href={`/alumni/${r.id}`}
+                          className="text-sm font-medium text-accent hover:underline"
+                          aria-label={`${r.name} profili`}
+                        >
+                          Profil
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          );
-        })}
-      </div>
 
-      {alumniList.length === 0 && (
-        <div className="text-center py-16 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
-          <p className="text-slate-500 dark:text-slate-400 text-sm">
-            Arama kriterlerinize uygun mezun bulunamadı.
-          </p>
-          <button
-            onClick={clearFilters}
-            className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-medium"
-          >
-            Filtreleri Temizle
-          </button>
-        </div>
-      )}
-    </div>
+            {/* Telefon: iki satırlı liste */}
+            <ul className="divide-y divide-rule sm:hidden">
+              {rows.map((r) => (
+                <li key={r.id}>
+                  <Link
+                    href={`/alumni/${r.id}`}
+                    className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-raised"
+                  >
+                    <Avatar name={r.name} size={32} src={r.avatarUrl} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="truncate font-semibold text-ink">{r.name}</span>
+                        <span className="shrink-0 text-[13px] text-muted tabular-nums">{r.year}</span>
+                      </div>
+                      <div className="truncate text-[13px] text-muted">
+                        {r.company} · {r.department}
+                      </div>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+    </>
   );
 }

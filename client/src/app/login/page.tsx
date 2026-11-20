@@ -3,20 +3,30 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { GraduationCap, Lock, Mail, ArrowRight, AlertCircle, CheckCircle } from "lucide-react";
+import Mark from "@/components/Mark";
 import { api } from "@/lib/api";
+
+type FieldErrors = Record<string, string>;
+
+const DEMO_ACCOUNTS = [
+  { label: "Yönetici", email: "admin@istanbul.edu.tr" },
+  { label: "Mezun (Ahmet)", email: "alumni.ahmet@example.com" },
+  { label: "Öğrenci (Can)", email: "student.can@istanbul.edu.tr" },
+];
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState("");
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setFieldErrors({});
     setSuccess("");
     setLoading(true);
 
@@ -25,7 +35,7 @@ export default function LoginPage() {
       if (res.data?.data?.token) {
         localStorage.setItem("alumni_token", res.data.data.token);
         localStorage.setItem("alumni_user", JSON.stringify(res.data.data.user));
-        setSuccess("Giriş başarılı! Yönlendiriliyorsunuz...");
+        setSuccess("Giriş yapıldı. Seni yönlendiriyoruz…");
         setTimeout(() => {
           if (res.data.data.user.role === "ADMIN") {
             router.push("/admin");
@@ -35,7 +45,9 @@ export default function LoginPage() {
         }, 1000);
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || "Giriş yapılamadı. Bilgilerinizi kontrol ediniz.");
+      const data = err.response?.data;
+      if (data?.fields && typeof data.fields === "object") setFieldErrors(data.fields);
+      setError(data?.message || "Giriş yapılamadı. E-posta ve şifreni kontrol et.");
     } finally {
       setLoading(false);
     }
@@ -47,116 +59,104 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-[85vh] flex items-center justify-center px-4 py-12">
-      <div className="max-w-md w-full p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl space-y-6">
-        <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-2xl bg-blue-600 flex items-center justify-center text-white mx-auto shadow-lg shadow-blue-500/25">
-            <GraduationCap className="w-7 h-7" />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Mezun Ağına Giriş Yap
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            İstanbul Üniversitesi Mezun Takip Sistemi
-          </p>
-        </div>
+    <div className="mx-auto mt-8 w-full max-w-[400px]">
+      <div className="mb-6 flex items-center justify-center gap-2.5">
+        <Mark size={28} />
+        <span className="text-[17px] font-semibold text-ink">AlumniTrack</span>
+      </div>
+
+      <div className="card card-pad">
+        <h1 className="text-[26px] font-bold leading-tight text-ink">Giriş yap</h1>
+        <p className="mt-1 text-sm text-muted">İstanbul Üniversitesi Mezun Ağı hesabınla devam et.</p>
 
         {error && (
-          <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
+          <div role="alert" className="alert alert-error mt-5">
+            {error}
           </div>
         )}
-
         {success && (
-          <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 text-xs flex items-center gap-2">
-            <CheckCircle className="w-4 h-4 shrink-0" />
-            <span>{success}</span>
+          <div role="status" className="alert alert-success mt-5">
+            {success}
           </div>
         )}
 
-        <form onSubmit={handleLogin} className="space-y-4">
+        <form onSubmit={handleLogin} className="mt-5 space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              E-Posta Adresi
+            <label htmlFor="email" className="label">
+              E-posta
             </label>
-            <div className="relative">
-              <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="ornek@istanbul.edu.tr"
-                className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
-              />
-            </div>
+            <input
+              id="email"
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="ornek@istanbul.edu.tr"
+              className="input"
+              aria-invalid={Boolean(fieldErrors.email)}
+              aria-describedby={fieldErrors.email ? "email-error" : undefined}
+            />
+            {fieldErrors.email && (
+              <p id="email-error" className="field-error">
+                {fieldErrors.email}
+              </p>
+            )}
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label htmlFor="password" className="label">
               Şifre
             </label>
-            <div className="relative">
-              <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
-              />
-            </div>
+            <input
+              id="password"
+              type="password"
+              required
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="input"
+              aria-invalid={Boolean(fieldErrors.password)}
+              aria-describedby={fieldErrors.password ? "password-error" : undefined}
+            />
+            {fieldErrors.password && (
+              <p id="password-error" className="field-error">
+                {fieldErrors.password}
+              </p>
+            )}
           </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-xs shadow-md shadow-blue-500/20 flex items-center justify-center gap-2 transition-all"
-          >
-            {loading ? "Giriş yapılıyor..." : "Giriş Yap"}
-            <ArrowRight className="w-4 h-4" />
+          <button type="submit" disabled={loading} className="btn-primary w-full">
+            {loading ? "Giriş yapılıyor…" : "Giriş yap"}
           </button>
         </form>
 
-        {/* Demo Fast Login Pills */}
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-          <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-2 text-center">
-            Hızlı Test / Demo Hesapları:
-          </p>
-          <div className="flex flex-wrap gap-1.5 justify-center">
-            <button
-              type="button"
-              onClick={() => handleQuickLogin("admin@istanbul.edu.tr")}
-              className="px-2.5 py-1 rounded-lg text-[10px] font-medium bg-purple-50 hover:bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300"
-            >
-              👑 Admin
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickLogin("alumni.ahmet@example.com")}
-              className="px-2.5 py-1 rounded-lg text-[10px] font-medium bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300"
-            >
-              🎓 Mezun (Ahmet)
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickLogin("student.can@istanbul.edu.tr")}
-              className="px-2.5 py-1 rounded-lg text-[10px] font-medium bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
-            >
-              🎒 Öğrenci (Can)
-            </button>
+        <section aria-labelledby="demo-baslik" className="mt-6 border-t border-rule pt-4">
+          <h2 id="demo-baslik" className="text-[13px] font-medium text-ink">
+            Demo hesapları
+          </h2>
+          <p className="hint">Birini seçince e-posta ve şifre doldurulur.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {DEMO_ACCOUNTS.map((d) => (
+              <button
+                key={d.email}
+                type="button"
+                onClick={() => handleQuickLogin(d.email)}
+                className="btn-secondary btn-sm"
+              >
+                {d.label}
+              </button>
+            ))}
           </div>
-        </div>
-
-        <p className="text-center text-xs text-slate-500 dark:text-slate-400">
-          Hesabınız yok mu?{" "}
-          <Link href="/register" className="text-blue-600 hover:underline font-semibold">
-            Kayıt Olun
-          </Link>
-        </p>
+        </section>
       </div>
+
+      <p className="mt-5 text-center text-sm text-muted">
+        Hesabın yok mu?{" "}
+        <Link href="/register" className="font-medium text-accent hover:underline">
+          Kayıt ol
+        </Link>
+      </p>
     </div>
   );
 }

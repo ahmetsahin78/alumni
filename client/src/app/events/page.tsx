@@ -1,18 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { 
-  Calendar, 
-  MapPin, 
-  Users, 
-  Video, 
-  Plus, 
-  Check, 
-  Clock, 
-  X,
-  ExternalLink 
-} from "lucide-react";
-import { api } from "@/lib/api";
+import { Check, ExternalLink, Plus, X } from "lucide-react";
 
 const MOCK_EVENTS = [
   {
@@ -33,7 +22,7 @@ const MOCK_EVENTS = [
     title: "Webinar: Küresel Yazılım Kariyeri ve Yurt Dışı Fırsatları",
     description: "Avrupa ve Amerika'da çalışan mezunlarımız, uluslararası teknoloji şirketlerine başvuru süreçlerini, teknik mülakat hazırlıklarını ve çalışma vizelerini anlatıyor.",
     location: "Online / Google Meet",
-    eventDate: "2026-10-28T19:00:00Z",
+    eventDate: "2026-12-03T19:00:00Z",
     isOnline: true,
     meetingUrl: "https://meet.google.com/xyz-alumni-talk",
     maxAttendees: 250,
@@ -42,21 +31,140 @@ const MOCK_EVENTS = [
     },
     _count: { rsvps: 92 },
   },
+  {
+    id: "event-3",
+    title: "Hukuk mezunları yılbaşı kahvaltısı",
+    description: "Hukuk Fakültesi mezunları ve son sınıf öğrencileri için Beyazıt'ta sabah kahvaltısı. Staj ve avukatlık stajı üzerine sohbet.",
+    location: "Beyazıt Kampüsü Kongre Merkezi, İstanbul",
+    eventDate: "2027-01-16T07:00:00Z",
+    isOnline: false,
+    maxAttendees: 80,
+    organizer: {
+      profile: { firstName: "Elif", lastName: "Aydın" },
+    },
+    _count: { rsvps: 34 },
+  },
 ];
+
+const EMPTY_EVENT = {
+  title: "",
+  description: "",
+  location: "",
+  eventDate: "",
+  isOnline: false,
+  meetingUrl: "",
+  maxAttendees: "",
+};
+
+function EventRow({
+  event,
+  isAttending,
+  past,
+  onRsvp,
+}: {
+  event: any;
+  isAttending: boolean;
+  past: boolean;
+  onRsvp: () => void;
+}) {
+  const date = new Date(event.eventDate);
+  const valid = !Number.isNaN(date.getTime());
+  const day = valid ? date.toLocaleDateString("tr-TR", { day: "numeric" }) : "—";
+  const month = valid ? date.toLocaleDateString("tr-TR", { month: "short" }) : "";
+  const time = valid ? date.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "—";
+  const fullDate = valid
+    ? date.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" })
+    : "Tarih belirtilmedi";
+
+  const count = Number(event._count?.rsvps ?? 0);
+  const capacity = Number(event.maxAttendees) || 0;
+  const ratio = capacity > 0 ? Math.min(100, Math.round((count / capacity) * 100)) : 0;
+  const place = event.isOnline ? "Çevrim içi" : event.location || "Yer belirtilmedi";
+
+  return (
+    <li className={`flex gap-4 p-4 sm:p-5 ${past ? "text-muted" : ""}`}>
+      <time
+        dateTime={valid ? date.toISOString() : undefined}
+        title={fullDate}
+        className="flex w-14 shrink-0 flex-col items-center justify-center self-start rounded-control bg-raised py-2"
+      >
+        <span className={`text-[24px] font-semibold leading-none tabular-nums ${past ? "text-muted" : "text-ink"}`}>
+          {day}
+        </span>
+        <span className="mt-1 text-[12px] text-muted">{month}</span>
+      </time>
+
+      <div className="flex min-w-0 flex-1 flex-col gap-3 md:flex-row md:items-start md:gap-6">
+        <div className="min-w-0 flex-1">
+          <h3 className={`text-[16px] font-semibold leading-snug ${past ? "text-muted" : "text-ink"}`}>
+            {event.title}
+          </h3>
+          <p className="mt-0.5 text-[13px] text-muted">
+            {place} · {time}
+            {event.isOnline && event.location && event.location !== place ? ` · ${event.location}` : ""}
+          </p>
+          {event.description && (
+            <p className={`mt-1.5 line-clamp-2 text-sm ${past ? "text-muted" : "text-ink"}`}>{event.description}</p>
+          )}
+          {!past && event.meetingUrl && (
+            <a
+              href={event.meetingUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-1.5 inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:underline"
+            >
+              Toplantıya katıl <ExternalLink size={16} strokeWidth={1.6} aria-hidden="true" />
+            </a>
+          )}
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-3 md:w-56 md:flex-col md:items-stretch">
+          <div className="min-w-[140px] flex-1">
+            <p className="text-[13px] tabular-nums text-muted">
+              <span className={past ? "" : "font-medium text-ink"}>{count}</span>
+              {capacity > 0 ? ` / ${capacity} kişi` : " kişi"}
+            </p>
+            {capacity > 0 && (
+              <div
+                className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-accent-track"
+                role="progressbar"
+                aria-label="Doluluk"
+                aria-valuemin={0}
+                aria-valuemax={capacity}
+                aria-valuenow={count}
+              >
+                <div className="h-full rounded-full bg-accent" style={{ width: `${ratio}%` }} />
+              </div>
+            )}
+          </div>
+          {!past && (
+            <button
+              type="button"
+              onClick={onRsvp}
+              aria-pressed={isAttending}
+              className={isAttending ? "btn-secondary btn-sm" : "btn-primary btn-sm"}
+            >
+              {isAttending ? (
+                <>
+                  <Check size={16} strokeWidth={1.6} aria-hidden="true" /> Katılıyorsun
+                </>
+              ) : (
+                "Katılacağım"
+              )}
+            </button>
+          )}
+          {past && isAttending && <span className="pill-neutral">Katıldın</span>}
+        </div>
+      </div>
+    </li>
+  );
+}
 
 export default function EventsPage() {
   const [events, setEvents] = useState<any[]>(MOCK_EVENTS);
   const [myRsvps, setMyRsvps] = useState<Record<string, string>>({ "event-1": "ATTENDING" });
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [newEvent, setNewEvent] = useState({
-    title: "",
-    description: "",
-    location: "",
-    eventDate: "",
-    isOnline: false,
-    meetingUrl: "",
-    maxAttendees: "",
-  });
+  const [newEvent, setNewEvent] = useState(EMPTY_EVENT);
 
   const handleRsvp = (eventId: string, status: "ATTENDING" | "MAYBE") => {
     setMyRsvps((prev) => ({ ...prev, [eventId]: status }));
@@ -86,221 +194,197 @@ export default function EventsPage() {
     };
     setEvents([created, ...events]);
     setIsModalOpen(false);
+    setNewEvent(EMPTY_EVENT);
   };
 
+  useEffect(() => {
+    if (!isModalOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsModalOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isModalOpen]);
+
+  const now = Date.now();
+  const timeOf = (e: any) => new Date(e.eventDate).getTime() || 0;
+  const upcoming = events.filter((e) => timeOf(e) >= now).sort((a, b) => timeOf(a) - timeOf(b));
+  const past = events.filter((e) => timeOf(e) < now).sort((a, b) => timeOf(b) - timeOf(a));
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            Etkinlikler & Mezun Buluşmaları
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-            Seminerler, networking etkinlikleri ve geleneksel üniversite buluşmaları
-          </p>
+    <div className="space-y-gap">
+      <header className="page-head !mb-0">
+        <div>
+          <h1 className="page-title">Etkinlikler</h1>
+          <p className="page-sub">Buluşmalar, seminerler ve çevrim içi oturumlar. Katılacağını işaretle, yerini ayır.</p>
         </div>
-
-        <button
-          onClick={() => setIsModalOpen(true)}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-md shadow-blue-500/20 transition-all self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" /> Etkinlik Düzenle
+        <button type="button" onClick={() => setIsModalOpen(true)} className="btn-secondary">
+          <Plus size={16} strokeWidth={1.6} aria-hidden="true" /> Etkinlik ekle
         </button>
-      </div>
+      </header>
 
-      {/* Events Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {events.map((event) => {
-          const date = new Date(event.eventDate);
-          const isAttending = myRsvps[event.id] === "ATTENDING";
-
-          return (
-            <div
-              key={event.id}
-              className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-6"
-            >
-              <div className="space-y-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`px-3 py-1 rounded-full text-xs font-bold tracking-wide uppercase ${
-                        event.isOnline
-                          ? "bg-purple-50 text-purple-700 dark:bg-purple-950 dark:text-purple-300 border border-purple-200 dark:border-purple-800"
-                          : "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
-                      }`}
-                    >
-                      {event.isOnline ? "💻 Çevrim İçi Webinar" : "🏛️ Yüz Yüze Buluşma"}
-                    </span>
-                  </div>
-
-                  <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400">
-                    <Users className="w-4 h-4 text-blue-500" />
-                    {event._count?.rsvps || 0} Katılımcı
-                  </span>
-                </div>
-
-                <div>
-                  <h3 className="text-xl font-bold text-slate-900 dark:text-white leading-snug">
-                    {event.title}
-                  </h3>
-                  <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400 mt-2 flex-wrap">
-                    <span className="flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
-                      <Calendar className="w-3.5 h-3.5 text-blue-600" />
-                      {date.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" })}
-                    </span>
-                    <span className="flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
-                      <Clock className="w-3.5 h-3.5 text-blue-600" />
-                      {date.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <MapPin className="w-3.5 h-3.5" />
-                      {event.location}
-                    </span>
-                  </div>
-                </div>
-
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {event.description}
-                </p>
-
-                {event.meetingUrl && (
-                  <div className="p-3 rounded-xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200/50 dark:border-purple-800/40 flex items-center justify-between text-xs">
-                    <span className="text-purple-900 dark:text-purple-300 font-medium">
-                      Toplantı Linki Mevcut
-                    </span>
-                    <a
-                      href={event.meetingUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-purple-600 font-bold hover:underline"
-                    >
-                      Odaya Gir <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
-                )}
-              </div>
-
-              {/* RSVP Action */}
-              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                <span className="text-xs text-slate-400">
-                  Düzenleyen: {event.organizer?.profile?.firstName} {event.organizer?.profile?.lastName}
-                </span>
-
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => handleRsvp(event.id, "ATTENDING")}
-                    className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
-                      isAttending
-                        ? "bg-emerald-600 text-white shadow-md shadow-emerald-500/20"
-                        : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-emerald-50 hover:text-emerald-600"
-                    }`}
-                  >
-                    <Check className="w-3.5 h-3.5" /> {isAttending ? "Katılıyorsunuz" : "Katılacağım"}
-                  </button>
-                </div>
-              </div>
+      <section aria-labelledby="upcoming-title">
+        <h2 id="upcoming-title" className="section-title mb-3">
+          Yaklaşan etkinlikler
+        </h2>
+        <div className="card">
+          {upcoming.length === 0 ? (
+            <div className="card-pad flex flex-col items-start gap-3">
+              <p className="text-sm text-ink">Yaklaşan etkinlik yok. İlk buluşmayı sen planla.</p>
+              <button type="button" onClick={() => setIsModalOpen(true)} className="btn-secondary btn-sm">
+                Etkinlik ekle
+              </button>
             </div>
-          );
-        })}
-      </div>
+          ) : (
+            <ul className="divide-y divide-rule">
+              {upcoming.map((event) => (
+                <EventRow
+                  key={event.id}
+                  event={event}
+                  past={false}
+                  isAttending={myRsvps[event.id] === "ATTENDING"}
+                  onRsvp={() => handleRsvp(event.id, "ATTENDING")}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
 
-      {/* Create Event Modal */}
+      {past.length > 0 && (
+        <section aria-labelledby="past-title">
+          <h2 id="past-title" className="section-title mb-3 text-muted">
+            Geçmiş etkinlikler
+          </h2>
+          <div className="card">
+            <ul className="divide-y divide-rule">
+              {past.map((event) => (
+                <EventRow
+                  key={event.id}
+                  event={event}
+                  past
+                  isAttending={myRsvps[event.id] === "ATTENDING"}
+                  onRsvp={() => handleRsvp(event.id, "ATTENDING")}
+                />
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                Yeni Etkinlik Düzenle
-              </h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600">
-                <X className="w-5 h-5" />
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setIsModalOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="event-form-title"
+            className="card card-pad max-h-[90vh] w-full max-w-lg overflow-y-auto"
+          >
+            <div className="mb-5 flex items-start justify-between gap-4">
+              <h2 id="event-form-title" className="section-title">
+                Yeni etkinlik
+              </h2>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="btn-ghost btn-sm"
+                aria-label="Kapat"
+              >
+                <X size={16} strokeWidth={1.6} aria-hidden="true" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateEvent} className="space-y-3.5 text-xs">
+            <form onSubmit={handleCreateEvent} className="space-y-4">
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Etkinlik Başlığı
+                <label htmlFor="event-title" className="label">
+                  Etkinlik adı
                 </label>
                 <input
+                  id="event-title"
                   type="text"
                   required
                   value={newEvent.title}
                   onChange={(e) => setNewEvent({ ...newEvent, title: e.target.value })}
-                  placeholder="Örn: 2026 Mühendislik Mezunları Zirvesi"
-                  className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  placeholder="Örn. 2026 Mühendislik mezunları zirvesi"
+                  className="input"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Tarih ve Saat
+                  <label htmlFor="event-date" className="label">
+                    Tarih ve saat
                   </label>
                   <input
+                    id="event-date"
                     type="datetime-local"
                     required
                     value={newEvent.eventDate}
                     onChange={(e) => setNewEvent({ ...newEvent, eventDate: e.target.value })}
-                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                    className="input"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Maksimum Katılımcı
+                  <label htmlFor="event-capacity" className="label">
+                    Kontenjan
                   </label>
                   <input
+                    id="event-capacity"
                     type="number"
+                    min={1}
+                    aria-describedby="event-capacity-hint"
                     value={newEvent.maxAttendees}
                     onChange={(e) => setNewEvent({ ...newEvent, maxAttendees: e.target.value })}
-                    placeholder="Örn: 100"
-                    className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                    placeholder="Örn. 100"
+                    className="input"
                   />
+                  <p id="event-capacity-hint" className="hint">
+                    Boş bırakırsan sınır olmaz
+                  </p>
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Konum veya Çevrim İçi Platform
+                <label htmlFor="event-location" className="label">
+                  Yer veya çevrim içi platform
                 </label>
                 <input
+                  id="event-location"
                   type="text"
                   required
                   value={newEvent.location}
                   onChange={(e) => setNewEvent({ ...newEvent, location: e.target.value })}
-                  placeholder="Örn: Beyazıt Kampüsü Kongre Merkezi veya Zoom"
-                  className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  placeholder="Örn. Beyazıt Kampüsü Kongre Merkezi veya Zoom"
+                  className="input"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Detaylı Açıklama
+                <label htmlFor="event-description" className="label">
+                  Açıklama
                 </label>
                 <textarea
+                  id="event-description"
                   required
                   rows={3}
                   value={newEvent.description}
                   onChange={(e) => setNewEvent({ ...newEvent, description: e.target.value })}
-                  placeholder="Etkinlik gündemi, konuşmacılar..."
-                  className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  placeholder="Gündem, konuşmacılar"
+                  className="input"
                 />
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
-                  İptal
+                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-ghost">
+                  Vazgeç
                 </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-md shadow-blue-500/20"
-                >
-                  Etkinliği Oluştur
+                <button type="submit" className="btn-primary">
+                  Etkinliği oluştur
                 </button>
               </div>
             </form>

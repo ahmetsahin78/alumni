@@ -5,6 +5,29 @@ A modern, comprehensive web platform designed for universities (such as Istanbul
 > 📊 **Veritabanı ve Veri Tasarımı Dokümantasyonu:**
 > Tüm veritabanı tabloları, ER diyagramı, PK/FK kısıtlamaları ve alan spesifikasyonları için ➡️ [ddd.md (Data Design Documentation)](./ddd.md) dosyasına bakınız.
 
+> 🎨 **Tasarım ve Marka:**
+> - [brand.md](./brand.md) — isim, vaat ("Beyazıt'tan çıkan her yol burada kesişir."), slogan, ses ve üslup, kemer işareti, renk ve yazı özeti.
+> - [DESIGN.md](./DESIGN.md) — tasarım sistemi: renk token'ları (açık/koyu), DM Sans tipografi, kenar çubuğu kabuğu, bileşenler ve **her sayfanın** düzeni.
+
+---
+
+## 🎨 Tasarım Sistemi (Hafta: Design)
+
+Bu hafta **tüm sayfalar** tek bir tasarım sistemine geçirildi. Kurallar [DESIGN.md](./DESIGN.md), marka kimliği [brand.md](./brand.md) dosyasında.
+
+| | Eski | Yeni |
+| :--- | :--- | :--- |
+| Renk | Mavi + çivit + yeşil + turuncu, gradyanlar | Tek marka rengi **Beyazıt mavisi** `#1d4f91` ve açık tonları |
+| Yazı | Plus Jakarta Sans / sistem fontu | **DM Sans** (tek aile, `tabular-nums` rakamlar) |
+| Kabuk | Cam efektli üst menü, emojili linkler | **Kenar çubuğu** (telefonda üst çubuk + menü) |
+| Yüzeyler | Gölgeli, çok yuvarlak kartlar | Gölgesiz, 1 px kenarlı, 8 px kartlar |
+| İmza öğe | İkonlu özellik kartları | **Mezuniyet yılı şeridi** (her kare bir mezun) ve baş harfli kişi rozetleri |
+
+Yeniden tasarlanan sayfalar:
+
+- **Sunucu (Express HTML):** `/users`, `/users/:id`, `/users/new`, `/users/:id/edit`, `/announcements` (+ detay, yeni, düzenle), `/index.html`, `/about`, `/404`. Ortak stil: `server/public/css/app.css`, kabuk: `server/src/views/layout.ts`.
+- **İstemci (Next.js):** `/`, `/alumni`, `/alumni/[id]`, `/mentorship`, `/jobs`, `/events`, `/admin`, `/login`, `/register`. Token'lar: `client/tailwind.config.ts`, bileşen sınıfları: `client/src/styles/globals.css`, kabuk: `client/src/components/Navbar.tsx`.
+
 ---
 
 ## 🏛️ Mimari: MVC + PostgreSQL (Prisma ORM)

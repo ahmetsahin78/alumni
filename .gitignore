@@ -47,3 +47,6 @@ Thumbs.db
 # IDE
 .vscode/
 .idea/
+
+# Tasarım aracı çalışma dosyaları
+.taste-skill/

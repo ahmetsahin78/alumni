@@ -248,7 +248,7 @@ async function runCourseAssignmentTests() {
     const usersViewRes = await fetch(`${baseUrl}/users`);
     assert(usersViewRes.status === 200, "GET /users returns HTTP 200");
     const usersHtml = await usersViewRes.text();
-    assert(usersHtml.includes("Kullanıcı Yönetimi"), "GET /users contains 'Kullanıcı Yönetimi' title");
+    assert(usersHtml.includes("Kullanıcı yönetimi"), "GET /users contains 'Kullanıcı yönetimi' title");
     assert(usersHtml.includes("Elif Kaya"), "GET /users contains seed user 'Elif Kaya'");
     assert(usersHtml.includes("<table"), "GET /users renders HTML table");
 
@@ -372,8 +372,8 @@ async function runCourseAssignmentTests() {
     const announceUiRes = await fetch(`${baseUrl}/announcements`);
     assert(announceUiRes.status === 200, "GET /announcements returns HTTP 200");
     const announceUiHtml = await announceUiRes.text();
-    assert(announceUiHtml.includes("Duyuru ve Haber Panosu"), "GET /announcements contains panel title");
-    assert(announceUiHtml.includes("Yeni Duyuru Yayınla"), "GET /announcements contains new announcement button");
+    assert(announceUiHtml.includes("<h1 class=\"page-title\">Duyurular</h1>"), "GET /announcements contains panel title");
+    assert(announceUiHtml.includes("Yeni duyuru yayınla"), "GET /announcements contains new announcement button");
 
     // 6.2 GET /announcements/new -> New Form UI
     const announceNewFormRes = await fetch(`${baseUrl}/announcements/new`);
