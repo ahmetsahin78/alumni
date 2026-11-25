@@ -5,7 +5,7 @@
  *   POST /api/users/:id/jobs           -> kullanıcı adına ilan oluştur (201)
  *   GET  /api/users/:id/jobs           -> kullanıcının ilanları
  *   GET  /api/users/:id/applications   -> kullanıcının başvuruları
- *   POST /api/jobs/:id/applications    -> ilana başvur (201 / 409 / 404)
+ *   POST /api/jobs/:id/applications    -> giriş yapan kullanıcı ilana başvurur (201 / 409 / 404 / 401)
  *   GET  /api/jobs/:id/applications    -> ilana başvuranlar
  * Bilinmeyen kullanıcı veya ilan her zaman 404 döner.
  * ============================================================================
@@ -15,6 +15,7 @@ import { NextFunction, Request, Response } from "express";
 import prisma from "../prisma";
 import { JobPostingModel } from "../models/JobPosting.model";
 import { ApplicationModel, DuplicateApplicationError } from "../models/Application.model";
+import { AuthRequest } from "../middlewares/auth";
 
 /** "12" -> 12, "abc" / "0" / "1.5" -> null */
 function parseJobId(raw: string): number | null {
@@ -83,9 +84,12 @@ export class ApiJobController {
         return;
       }
 
-      const userId = req.body?.userId;
-      if (!userId || typeof userId !== "string") {
-        res.status(400).json({ error: "'userId' alanı zorunludur." });
+      // Başvuran: giriş yapan kullanıcı. Yalnızca ADMIN başkası adına başvuru açabilir (body.userId).
+      const me = (req as AuthRequest).user;
+      const userId: string | undefined =
+        me?.role === "ADMIN" && typeof req.body?.userId === "string" ? req.body.userId : me?.id;
+      if (!userId) {
+        res.status(401).json({ error: "Başvurmak için giriş yapmalısın." });
         return;
       }
       if (!(await userExists(userId))) {

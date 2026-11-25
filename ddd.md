@@ -198,18 +198,56 @@ Sisteme giriş yapan, mezun profilini yöneten ve platformda etkileşimde buluna
 
 | Kolon | Tip | Kısıtlama (Constraints) | Açıklama |
 | :--- | :--- | :--- | :--- |
-| `id` | `INT` | `PRIMARY KEY, AUTO_INCREMENT` | Benzersiz kullanıcı tanımlayıcısı |
+| `id` | `TEXT (UUID)` | `PRIMARY KEY` | Benzersiz kullanıcı tanımlayıcısı |
 | `email` | `VARCHAR(255)` | `UNIQUE, NOT NULL` | E-posta adresi (Giriş anahtarı) |
-| `passwordHash` | `VARCHAR(255)` | `NULLABLE` | Bcrypt ile hash'lenmiş şifre |
-| `name` | `VARCHAR(255)` | `NOT NULL` | Ad ve Soyad |
-| `role` | `ENUM` | `DEFAULT 'STUDENT'` | Rol: `STUDENT`, `ALUMNI`, `ADMIN`, `FACULTY` |
+| `passwordHash` | `TEXT` | `NOT NULL` | bcrypt (10 tur) ile hash'lenmiş şifre. Düz şifre hiçbir yerde saklanmaz, API cevaplarında bu alan yer almaz. |
+| `name` | `TEXT` | `NULLABLE` | Ad ve soyad (kayıtta `firstName + lastName`) |
+| `role` | `ENUM Role` | `NOT NULL, DEFAULT 'STUDENT'` | Rol: `STUDENT`, `ALUMNI`, `FACULTY`, `ADMIN` (bkz. **Kullanıcılar ve roller**) |
 | `graduationYear` | `INT` | `NULLABLE, INDEX` | Mezuniyet yılı |
 | `department` | `VARCHAR(255)` | `NULLABLE, INDEX` | Mezun olunan / okunan bölüm |
 | `company` | `VARCHAR(255)` | `NULLABLE` | Mevcut çalıştığı şirket / kurum |
-| `isVerified` | `BOOLEAN` | `DEFAULT false` | Mezuniyet doğrulama onay bayrağı |
+| `isVerified` | `BOOLEAN` | `DEFAULT false` | Mezuniyet doğrulaması. Öğrenci kayıtta `true`, mezun kaydı yönetici onayına kadar `false`. |
 | `avatarUrl` | `VARCHAR(500)` | `NULLABLE` | Profil fotoğrafı URL adresi |
 | `createdAt` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | Kayıt tarihi |
 | `updatedAt` | `TIMESTAMP` | `NOT NULL` | Son güncelleme tarihi |
+
+### 👥 Kullanıcılar ve roller (Authentication & Authorization)
+
+Sistemde **dört rol** vardır. Rol `users.role` kolonunda tutulur; her istekte **veritabanından** okunur (token'daki rol değil), bu yüzden yönetici bir rolü değiştirdiğinde yeni yetki bir sonraki istekte geçerli olur.
+
+| Rol | Kim? | Nasıl alınır? | Doğrulama |
+| :--- | :--- | :--- | :--- |
+| `STUDENT` | İÜ öğrencisi | `/register` → "Öğrenciyim" | Kayıtta otomatik doğrulanır |
+| `ALUMNI` | İÜ mezunu | `/register` → "Mezunum" | Yönetici onaylayana kadar `isVerified = false` |
+| `FACULTY` | Akademisyen / kariyer merkezi | Sadece yönetici verir (panel → rol) | Rol verilince doğrulanır |
+| `ADMIN` | Sistem yöneticisi | Sadece yönetici verir; ilk yönetici seed ya da `npm run make-admin -- <e-posta>` | Rol verilince doğrulanır |
+
+> Kendi kendine kayıtta yalnızca `STUDENT` ve `ALUMNI` seçilebilir. `{"role": "ADMIN"}` gönderen bir kayıt isteği `400 validation failed` ile reddedilir.
+
+#### Yetki matrisi
+
+| İşlem | Ziyaretçi | STUDENT | ALUMNI | FACULTY | ADMIN |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| İlanları, etkinlikleri, mezun dizinini görmek | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Kayıt olmak / giriş yapmak | ✓ | — | — | — | — |
+| Kendi profilini görmek ve düzenlemek (`/me`, `PATCH /api/auth/me`) | — | ✓ | ✓ | ✓ | ✓ |
+| İlana başvurmak (`POST /api/jobs/:id/applications`) | — | ✓ | ✓ | ✓ | ✓ |
+| Kendi başvurularını görmek (`GET /api/users/:id/applications`, yalnızca kendi `id`'si) | — | ✓ | ✓ | ✓ | ✓ |
+| Mentorluk sayfası | — | ✓ | ✓ | ✓ | ✓ |
+| İlan yayınlamak (`POST /api/users/:id/jobs`, yalnızca kendi `id`'si) | — | — | ✓ | ✓ | ✓ |
+| Başkası adına ilan / başvuru açmak | — | — | — | — | ✓ |
+| Yönetim paneli: kullanıcıları listelemek, rol vermek, doğrulamak, silmek (`/api/admin/*`) | — | — | — | — | ✓ |
+
+Hata kodları: token yok / geçersiz / çıkış yapılmış → **401**, rol yetmiyor ya da başkasının kaydı → **403**, son yöneticinin rolünü düşürmek ya da yöneticinin kendini silmesi → **409**.
+
+#### Kurallar
+
+1. **Şifre:** en az 8 karakter, en az bir harf ve bir rakam; bcrypt ile hash'lenir.
+2. **E-posta:** benzersiz (`UNIQUE`), küçük harfe çevrilerek saklanır. Kayıtlı e-posta ile ikinci kayıt → **409**.
+3. **Giriş hatası:** "E-posta ya da şifre hatalı." — hangi alanın yanlış olduğu söylenmez.
+4. **Token:** JWT (HS256), 7 gün geçerli, içinde `id`, `email`, `role` ve benzersiz `jti`. Çıkışta (`POST /api/auth/logout`) `jti` iptal listesine alınır; aynı token tekrar kullanılırsa **401**.
+5. **Son yönetici korunur:** sistemde en az bir `ADMIN` kalmak zorundadır.
+6. **Silme:** kullanıcı silinince profili, ilanları, başvuruları ve diğer kayıtları `ON DELETE CASCADE` ile silinir (bkz. 7b Delete Rule).
 
 ---
 

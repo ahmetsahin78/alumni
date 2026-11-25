@@ -104,6 +104,30 @@ async function main() {
   });
 
   // 3. Create Key Alumni Users (Matches Week 03 & 04 in-memory data)
+  // 2b. Proje sahibi: Ahmet Şahin -> ADMIN (ders görevi: "assign admin role to you")
+  //     Yönetim paneline bu hesapla girilir. Başka bir hesabı yönetici yapmak için:
+  //     npm run make-admin -- <e-posta>
+  await prisma.user.create({
+    data: {
+      email: "ahmet.sahin@istanbul.edu.tr",
+      name: "Ahmet Şahin",
+      passwordHash,
+      role: Role.ADMIN,
+      isVerified: true,
+      department: "Yönetim Bilişim Sistemleri",
+      graduationYear: 2026,
+      company: "İstanbul Üniversitesi",
+      profile: {
+        create: {
+          firstName: "Ahmet",
+          lastName: "Şahin",
+          headline: "AlumniTrack geliştiricisi ve sistem yöneticisi",
+          location: "İstanbul, Türkiye",
+        },
+      },
+    },
+  });
+
   console.log("🎓 Creating Core Alumni users...");
   const alumni1 = await prisma.user.create({
     data: {

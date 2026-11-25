@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { ExternalLink, Plus, Search, X } from "lucide-react";
+import Link from "next/link";
+import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 
 const MOCK_JOBS = [
@@ -100,6 +102,9 @@ function formatDate(value?: string) {
 }
 
 export default function JobsPage() {
+  const { user, hasRole } = useAuth();
+  const canPost = hasRole("ALUMNI", "FACULTY", "ADMIN");
+  const [applyState, setApplyState] = useState<Record<string, "busy" | "done" | string>>({});
   const [jobs, setJobs] = useState<any[]>(MOCK_JOBS);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedType, setSelectedType] = useState("");
@@ -182,6 +187,9 @@ export default function JobsPage() {
         }
         setFieldErrors(mapped);
         setFormError("İlan yayınlanmadı. İşaretli alanları düzeltip tekrar dene.");
+      } else if (err?.response) {
+        // 401 / 403 / 409: sunucunun mesajını göster
+        setFormError(err.response.data?.message || err.response.data?.error || "İlan yayınlanamadı.");
       } else {
         // Sunucuya ulaşılamadı: demo için ilanı yerelde ekle
         addLocally();
@@ -189,6 +197,21 @@ export default function JobsPage() {
       }
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  /** Giriş yapan kullanıcı adına başvuru: POST /api/jobs/:id/applications (token ile) */
+  const apply = async (jobId: string | number) => {
+    const key = String(jobId);
+    setApplyState((s) => ({ ...s, [key]: "busy" }));
+    try {
+      await api.post(`/jobs/${jobId}/applications`, {});
+      setApplyState((s) => ({ ...s, [key]: "done" }));
+    } catch (err: any) {
+      const status = err?.response?.status;
+      const msg =
+        status === 409 ? "done" : status === 404 ? "İlan bulunamadı" : err?.response?.data?.message || "Başvurulamadı";
+      setApplyState((s) => ({ ...s, [key]: msg }));
     }
   };
 
@@ -212,9 +235,15 @@ export default function JobsPage() {
           <h1 className="page-title">İş ilanları</h1>
           <p className="page-sub">Mezunlarımızın paylaştığı iş ve staj ilanları. Sana uyanı bul, doğrudan başvur.</p>
         </div>
-        <button type="button" onClick={openModal} className="btn-primary">
-          <Plus size={16} strokeWidth={1.6} aria-hidden="true" /> İlan yayınla
-        </button>
+        {canPost ? (
+          <button type="button" onClick={openModal} className="btn-primary">
+            <Plus size={16} strokeWidth={1.6} aria-hidden="true" /> İlan yayınla
+          </button>
+        ) : !user ? (
+          <Link href="/login?next=/jobs" className="btn-secondary">
+            Başvurmak için giriş yap
+          </Link>
+        ) : null}
       </header>
 
       <section aria-labelledby="jobs-list-title">
@@ -349,8 +378,24 @@ export default function JobsPage() {
                           >
                             Başvur <ExternalLink size={16} strokeWidth={1.6} aria-hidden="true" />
                           </a>
+                        ) : !user ? (
+                          <Link href="/login?next=/jobs" className="btn-secondary btn-sm">
+                            Başvur
+                          </Link>
+                        ) : applyState[String(job.id)] === "done" ? (
+                          <span className="pill-positive">Başvurdun</span>
+                        ) : applyState[String(job.id)] && applyState[String(job.id)] !== "busy" ? (
+                          <span className="text-[13px] text-negative">{applyState[String(job.id)]}</span>
                         ) : (
-                          <span className="text-[13px] text-muted">—</span>
+                          <button
+                            type="button"
+                            className="btn-secondary btn-sm"
+                            disabled={applyState[String(job.id)] === "busy"}
+                            onClick={() => apply(job.id)}
+                            aria-label={`${job.title} ilanına başvur`}
+                          >
+                            {applyState[String(job.id)] === "busy" ? "Gönderiliyor…" : "Başvur"}
+                          </button>
                         )}
                       </td>
                     </tr>

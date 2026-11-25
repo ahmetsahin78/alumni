@@ -57,7 +57,10 @@ export function errorHandler(err: any, req: Request, res: Response, next: NextFu
 
   if (err instanceof ZodError) {
     const fields: Record<string, string> = {};
-    for (const issue of err.errors) fields[issue.path.join(".") || "body"] = issue.message;
+    for (const issue of err.errors) {
+      const key = issue.path.join(".") || "body";
+      if (!(key in fields)) fields[key] = issue.message; // alan başına ilk (en temel) hata
+    }
     res.status(400).json({ error: "validation failed", fields });
     return;
   }

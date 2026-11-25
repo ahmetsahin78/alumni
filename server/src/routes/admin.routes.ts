@@ -1,16 +1,19 @@
 import { Router } from "express";
+import { Role } from "@prisma/client";
 import { AdminController } from "../controllers/admin.controller";
 import { authenticate, authorize } from "../middlewares/auth";
-import { Role } from "@prisma/client";
 
 const router = Router();
 
-// Protect all admin routes
+// Tüm yönetim uç noktaları: önce giriş (401), sonra ADMIN rolü (403)
 router.use(authenticate, authorize([Role.ADMIN]));
 
 router.get("/statistics", AdminController.getStatistics);
+router.get("/users", AdminController.listUsers);
+router.patch("/users/:id/role", AdminController.updateUserRole);
+router.patch("/users/:id/verify", AdminController.verifyUser);
+router.delete("/users/:id", AdminController.deleteUser);
 router.get("/verifications", AdminController.getPendingUsers);
 router.patch("/verifications/:id", AdminController.verifyUser);
-router.patch("/users/:id/role", AdminController.updateUserRole);
 
 export default router;

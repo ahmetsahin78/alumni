@@ -1,161 +1,130 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import prisma from "../prisma";
+import { randomUUID } from "crypto";
 import { Role } from "@prisma/client";
+import prisma from "../prisma";
+import { jwtSecret } from "../middlewares/auth";
+import { RegisterInput } from "../validations/auth.validation";
 
-interface RegisterInput {
-  email: string;
-  password: string;
-  role: Role;
-  firstName: string;
-  lastName: string;
-  headline?: string;
-  department?: string;
-  graduationYear?: number;
+function httpError(statusCode: number, message: string) {
+  const error: any = new Error(message);
+  error.statusCode = statusCode;
+  return error;
 }
 
-export class AuthService {
-  private static generateToken(user: { id: string; email: string; role: Role }) {
-    const secret: jwt.Secret = process.env.JWT_SECRET || "super_secret_alumni_tracking_jwt_key_2026";
-    const expiresIn = (process.env.JWT_EXPIRES_IN || "7d") as jwt.SignOptions["expiresIn"];
+/** İstemciye dönen, şifre özeti içermeyen kullanıcı özeti */
+const PUBLIC_USER = {
+  id: true,
+  email: true,
+  name: true,
+  role: true,
+  isVerified: true,
+  department: true,
+  graduationYear: true,
+  company: true,
+  avatarUrl: true,
+  createdAt: true,
+  profile: true,
+} as const;
 
-    return jwt.sign(
-      {
-        id: user.id,
-        email: user.email,
-        role: user.role,
-      },
-      secret,
-      { expiresIn }
-    );
+export class AuthService {
+  /** Her token'a benzersiz bir kimlik (jti) verilir; logout bu kimliği iptal eder. */
+  private static generateToken(user: { id: string; email: string; role: Role }) {
+    const expiresIn = (process.env.JWT_EXPIRES_IN || "7d") as jwt.SignOptions["expiresIn"];
+    return jwt.sign({ id: user.id, email: user.email, role: user.role }, jwtSecret(), {
+      expiresIn,
+      jwtid: randomUUID(),
+    });
   }
 
   static async register(data: RegisterInput) {
-    const existing = await prisma.user.findUnique({
-      where: { email: data.email.toLowerCase().trim() },
-    });
-
-    if (existing) {
-      const error: any = new Error("Bu e-posta adresi zaten kullanımda.");
-      error.statusCode = 409;
-      throw error;
-    }
+    const existing = await prisma.user.findUnique({ where: { email: data.email } });
+    if (existing) throw httpError(409, "Bu e-posta ile kayıtlı bir hesap var. Giriş yapmayı dene.");
 
     const passwordHash = await bcrypt.hash(data.password, 10);
+    const role = data.role === "ALUMNI" ? Role.ALUMNI : Role.STUDENT;
 
     const user = await prisma.user.create({
       data: {
-        email: data.email.toLowerCase().trim(),
+        email: data.email,
         passwordHash,
-        role: data.role,
-        isVerified: data.role === Role.STUDENT ? true : false, // Alumni requires verification or auto
+        name: `${data.firstName} ${data.lastName}`,
+        role,
+        department: data.department,
+        graduationYear: data.graduationYear,
+        company: data.company || null,
+        // Öğrenciler hemen aktif; mezun hesapları yönetici doğrulamasını bekler.
+        isVerified: role === Role.STUDENT,
         profile: {
           create: {
             firstName: data.firstName,
             lastName: data.lastName,
-            headline: data.headline,
+            headline: data.headline || null,
+            location: data.location || null,
           },
         },
-        ...(data.department && data.graduationYear
-          ? {
-              academicHistories: {
-                create: {
-                  university: "İstanbul Üniversitesi",
-                  faculty: "Mühendislik Fakültesi",
-                  department: data.department,
-                  startYear: data.graduationYear - 4,
-                  graduationYear: data.graduationYear,
-                },
-              },
-            }
-          : {}),
+        academicHistories: {
+          create: {
+            university: "İstanbul Üniversitesi",
+            faculty: "—",
+            department: data.department,
+            startYear: data.graduationYear - 4,
+            graduationYear: data.graduationYear,
+          },
+        },
       },
-      include: {
-        profile: true,
-        academicHistories: true,
-      },
+      select: PUBLIC_USER,
     });
 
-    const token = this.generateToken(user);
-
-    return {
-      token,
-      user: {
-        id: user.id,
-        email: user.email,
-        role: user.role,
-        isVerified: user.isVerified,
-        profile: user.profile,
-      },
-    };
+    return { token: this.generateToken(user), user };
   }
 
   static async login(email: string, password: string) {
-    const user = await prisma.user.findUnique({
-      where: { email: email.toLowerCase().trim() },
-      include: {
-        profile: true,
-      },
-    });
-
-    if (!user) {
-      const error: any = new Error("Geçersiz e-posta veya şifre.");
-      error.statusCode = 401;
-      throw error;
+    const user = await prisma.user.findUnique({ where: { email } });
+    // Aynı mesaj: hangi alanın yanlış olduğunu söylemeyiz (hesap avcılığına karşı).
+    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+      throw httpError(401, "E-posta ya da şifre hatalı.");
     }
-
-    const isValidPassword = await bcrypt.compare(password, user.passwordHash);
-    if (!isValidPassword) {
-      const error: any = new Error("Geçersiz e-posta veya şifre.");
-      error.statusCode = 401;
-      throw error;
-    }
-
-    const token = this.generateToken(user);
-
-    return {
-      token,
-      user: {
-        id: user.id,
-        email: user.email,
-        role: user.role,
-        isVerified: user.isVerified,
-        profile: user.profile,
-      },
-    };
+    const publicUser = await prisma.user.findUnique({ where: { id: user.id }, select: PUBLIC_USER });
+    return { token: this.generateToken(user), user: publicUser! };
   }
 
   static async getCurrentUser(userId: string) {
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: {
-        id: true,
-        email: true,
-        role: true,
-        isVerified: true,
-        avatarUrl: true,
-        createdAt: true,
-        profile: true,
-        academicHistories: {
-          orderBy: { graduationYear: "desc" },
-        },
-        workExperiences: {
-          orderBy: { startDate: "desc" },
-        },
-        skills: {
-          include: {
-            skill: true,
+        ...PUBLIC_USER,
+        academicHistories: { orderBy: { graduationYear: "desc" } },
+        workExperiences: { orderBy: { startDate: "desc" } },
+        _count: { select: { jobPostings: true, applications: true } },
+      },
+    });
+    if (!user) throw httpError(404, "Kullanıcı bulunamadı.");
+    return user;
+  }
+
+  static async updateProfile(userId: string, data: Record<string, any>) {
+    const { company, ...profileData } = data;
+    const current = await prisma.user.findUnique({ where: { id: userId }, include: { profile: true } });
+    if (!current) throw httpError(404, "Kullanıcı bulunamadı.");
+
+    const firstName = profileData.firstName ?? current.profile?.firstName ?? current.name?.split(" ")[0] ?? "";
+    const lastName =
+      profileData.lastName ?? current.profile?.lastName ?? current.name?.split(" ").slice(1).join(" ") ?? "";
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        name: `${firstName} ${lastName}`.trim(),
+        ...(company !== undefined ? { company: company || null } : {}),
+        profile: {
+          upsert: {
+            create: { firstName, lastName, ...profileData },
+            update: profileData,
           },
         },
       },
     });
-
-    if (!user) {
-      const error: any = new Error("Kullanıcı bulunamadı.");
-      error.statusCode = 404;
-      throw error;
-    }
-
-    return user;
+    return this.getCurrentUser(userId);
   }
 }

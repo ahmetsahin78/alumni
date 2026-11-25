@@ -1,28 +1,45 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Mark from "@/components/Mark";
 import AuthAside from "@/components/AuthAside";
 import { api } from "@/lib/api";
+import { homeFor, useAuth } from "@/lib/auth";
 
 type FieldErrors = Record<string, string>;
 
+/** Seed hesapları (şifre: Password123!) — her rolden bir tane */
 const DEMO_ACCOUNTS = [
-  { label: "Yönetici", email: "admin@istanbul.edu.tr" },
-  { label: "Mezun (Ahmet)", email: "alumni.ahmet@istanbul.edu.tr" },
-  { label: "Öğrenci (Can)", email: "student.can@istanbul.edu.tr" },
+  { label: "Yönetici (Ahmet Şahin)", email: "ahmet.sahin@istanbul.edu.tr" },
+  { label: "Akademisyen", email: "emre.akadal@istanbul.edu.tr" },
+  { label: "Mezun (Elif)", email: "elif.kaya@istanbul.edu.tr" },
+  { label: "Öğrenci (Can)", email: "can.ozturk@istanbul.edu.tr" },
 ];
+
+/** ?next=/... yalnızca site içi bir yol olabilir (açık yönlendirme yok). */
+function safeNext(): string | null {
+  if (typeof window === "undefined") return null;
+  const next = new URLSearchParams(window.location.search).get("next");
+  return next && next.startsWith("/") && !next.startsWith("//") ? next : null;
+}
 
 export default function LoginPage() {
   const router = useRouter();
+  const { signIn } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState("");
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("out")) setSuccess("Çıkış yaptın. Görüşmek üzere.");
+    else if (q.get("next")) setError("Bu sayfayı görmek için giriş yapmalısın.");
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,21 +51,19 @@ export default function LoginPage() {
     try {
       const res = await api.post("/auth/login", { email, password });
       if (res.data?.data?.token) {
-        localStorage.setItem("alumni_token", res.data.data.token);
-        localStorage.setItem("alumni_user", JSON.stringify(res.data.data.user));
+        const { token, user } = res.data.data;
+        signIn(token, user);
         setSuccess("Giriş yapıldı. Seni yönlendiriyoruz…");
-        setTimeout(() => {
-          if (res.data.data.user.role === "ADMIN") {
-            router.push("/admin");
-          } else {
-            router.push("/alumni");
-          }
-        }, 1000);
+        router.push(safeNext() ?? homeFor(user.role));
       }
     } catch (err: any) {
       const data = err.response?.data;
       if (data?.fields && typeof data.fields === "object") setFieldErrors(data.fields);
-      setError(data?.message || "Giriş yapılamadı. E-posta ve şifreni kontrol et.");
+      setError(
+        data?.fields
+          ? "Bilgilerini kontrol et."
+          : data?.message || data?.error || "Sunucuya ulaşılamadı. Biraz sonra tekrar dene."
+      );
     } finally {
       setLoading(false);
     }

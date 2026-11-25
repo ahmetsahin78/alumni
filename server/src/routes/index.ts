@@ -5,6 +5,8 @@ import apiUserRoutes from "./apiUser.routes";
 import apiAnnouncementRoutes from "./apiAnnouncement.routes";
 import jobRoutes from "./job.routes";
 import utilityRoutes from "./utility.routes";
+import authRoutes from "./auth.routes";
+import adminRoutes from "./admin.routes";
 
 const router = Router();
 
@@ -34,7 +36,13 @@ router.use("/announcements", apiAnnouncementRoutes);
 router.use("/jobs", jobRoutes);
 
 /**
- * 6. Utility Routes (/api/hello, /api/sum)
+ * 6. Authentication & Yönetim (/api/auth, /api/admin)
+ */
+router.use("/auth", authRoutes);
+router.use("/admin", adminRoutes);
+
+/**
+ * 7. Utility Routes (/api/hello, /api/sum)
  */
 router.use("/", utilityRoutes);
 
