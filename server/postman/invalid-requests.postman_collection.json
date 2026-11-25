@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Alumni Tracking — Invalid Requests",
-    "description": "Middleware'leri denemek için geçersiz istekler (validation, 404 guardian, bozuk JSON).",
+    "description": "Middleware ve auth denemeleri. Önce \"Giriş (token al)\" isteğini gönder: token otomatik kaydedilir ve diğer isteklere Bearer olarak eklenir.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -12,9 +12,94 @@
     {
       "key": "userId",
       "value": "<GET /api/users çıktısından bir id>"
+    },
+    {
+      "key": "token",
+      "value": ""
     }
   ],
   "item": [
+    {
+      "name": "Giriş (token al) — ahmet.sahin@istanbul.edu.tr",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const t = pm.response.json()?.data?.token;",
+              "if (t) pm.collectionVariables.set(\"token\", t);",
+              "const u = pm.response.json()?.data?.user?.id;",
+              "if (u) pm.collectionVariables.set(\"userId\", u);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"ahmet.sahin@istanbul.edu.tr\",\n  \"password\": \"Password123!\"\n}"
+        }
+      }
+    },
+    {
+      "name": "401 — token olmadan ilan",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/users/{{userId}}/jobs",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      }
+    },
+    {
+      "name": "400 — geçersiz kayıt (ADMIN rolü, kısa şifre)",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"firstName\": \"A\",\n  \"lastName\": \"B\",\n  \"email\": \"x\",\n  \"password\": \"123\",\n  \"role\": \"ADMIN\"\n}"
+        }
+      }
+    },
+    {
+      "name": "200 — GET /api/auth/me",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/auth/me"
+      }
+    },
     {
       "name": "400 — boş body (title & company zorunlu)",
       "request": {
@@ -137,5 +222,15 @@
         }
       }
     }
-  ]
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  }
 }

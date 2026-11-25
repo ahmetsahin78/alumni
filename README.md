@@ -144,15 +144,15 @@ alumni-tracking-system/
 
 | HTTP Metodu | Rota / URL | Başarılı | Hata durumları |
 | :--- | :--- | :--- | :--- |
-| **POST** | `/api/users/:id/jobs` | `201` oluşturulan ilan | `400 validation failed` (`title` zorunlu ve ≤120 karakter, `company` zorunlu; `location`/`description` opsiyonel), `404` kullanıcı yok |
+| **POST** | `/api/users/:id/jobs` 🔒 | `201` oluşturulan ilan | `401` token yok, `403` başkasının hesabı (ADMIN hariç), `400 validation failed` (`title` zorunlu ve ≤120 karakter, `company` zorunlu; `location`/`description` opsiyonel), `404` kullanıcı yok |
 | **GET** | `/api/users/:id/jobs` | `200` kullanıcının ilanları | `404` kullanıcı yok |
 | **GET** | `/api/users/:id` | `200` kullanıcı + `jobs` dizisi | `404` kullanıcı yok |
 | **GET** | `/users/:id` | HTML profil sayfası + ilan tablosu | `404` |
-| **POST** | `/api/jobs/:id/applications` | `201` başvuru (body: `{ "userId": "..." }`) | `409` aynı kullanıcı ikinci kez, `404` ilan ya da kullanıcı yok, `400` `userId` eksik |
+| **POST** | `/api/jobs/:id/applications` 🔒 | `201` başvuru (başvuran = token sahibi; ADMIN `{ "userId" }` ile başkası adına) | `401` token yok, `409` aynı kullanıcı ikinci kez, `404` ilan ya da kullanıcı yok |
 | **GET** | `/api/jobs/:id/applications` | `200` ilana başvuranlar (kullanıcı bilgisiyle) | `404` ilan yok |
-| **GET** | `/api/users/:id/applications` | `200` kullanıcının başvuruları (ilan bilgisiyle) | `404` kullanıcı yok |
+| **GET** | `/api/users/:id/applications` 🔒 | `200` kullanıcının başvuruları (ilan bilgisiyle) | `401`, `403` başkasının başvuruları, `404` kullanıcı yok |
 
-> Kullanıcı id'leri UUID, ilan ve başvuru id'leri INT'tir. **Delete rule:** kullanıcı silinince ilanları ve başvuruları, ilan silinince başvuruları silinir (`ON DELETE CASCADE`, ayrıntı: [ddd.md](./ddd.md), bölüm 7b).
+> 🔒 = `Authorization: Bearer <token>` gerekir (bkz. [Kimlik doğrulama ve yetkilendirme](#-kimlik-doğrulama-ve-yetkilendirme-auth)). Kullanıcı id'leri UUID, ilan ve başvuru id'leri INT'tir. **Delete rule:** kullanıcı silinince ilanları ve başvuruları, ilan silinince başvuruları silinir (`ON DELETE CASCADE`, ayrıntı: [ddd.md](./ddd.md), bölüm 7b).
 
 Hızlı deneme (seed sonrası; `<USER_ID>` için `GET /api/users` çıktısından bir id alın). En kolayı **Swagger** (`http://localhost:5001/api/swagger` → "Jobs & Applications" → *Try it out*). Terminalden denemek için:
 
@@ -249,6 +249,81 @@ Terminal log örneği:
 | **GET** | `/api/swagger.json` | OpenAPI 3.0 Ham JSON Spesifikasyonu | JSON |
 | **GET** | `/api/health` | Sunucu sağlık durumu (Uptime, RAM, CPU) | JSON |
 | **GET** | `/404` | Genel 404 sayfası (tanımsız sayfalar buraya yönlendirilir) | HTML, `404` |
+
+---
+
+## 🔑 Kimlik Doğrulama ve Yetkilendirme (Auth)
+
+**Authentication** "kimsin?" sorusunu, **authorization** "bunu yapmaya yetkin var mı?" sorusunu cevaplar. Kullanıcılar, roller ve yetki matrisi: [ddd.md → Kullanıcılar ve roller](./ddd.md#-kullanıcılar-ve-roller-authentication--authorization).
+
+```plaintext
+Client                                         Server
+  │  POST /api/auth/login {email, password}  ──►  şifre bcrypt ile karşılaştırılır
+  │  ◄──  200 { token, user }                     JWT imzalanır (id, email, role, jti; 7 gün)
+  │
+  │  GET /api/... + Authorization: Bearer <token> ──►  authenticate  (401: yok / geçersiz / çıkış yapılmış)
+  │                                                    authorize([ADMIN])  (403: rol yetmiyor)
+  │  ◄──  200 cevap                                    controller
+  │
+  │  POST /api/auth/logout  ──►  token'ın jti'si iptal listesine; aynı token artık 401
+```
+
+### Uç noktalar
+
+| Metot | Rota | Erişim | Açıklama |
+| :--- | :--- | :--- | :--- |
+| **POST** | `/api/auth/register` | herkes | Kayıt: `firstName`, `lastName`, `email`, `password` (≥8, harf + rakam), `role` (`STUDENT`/`ALUMNI`), `department`, `graduationYear`, `company?`, `headline?`, `location?`, `acceptTerms: true` → `201 { token, user }`, `400 validation failed`, `409` e-posta kayıtlı |
+| **POST** | `/api/auth/login` | herkes | `{ email, password }` → `200 { token, user }`, `401` e-posta ya da şifre hatalı |
+| **POST** | `/api/auth/logout` | 🔒 giriş | Token'ı iptal eder |
+| **GET** | `/api/auth/me` | 🔒 giriş | Giriş yapan kullanıcı (ilan ve başvuru sayılarıyla) |
+| **PATCH** | `/api/auth/me` | 🔒 giriş | Kendi profilini düzenler |
+| **GET** | `/api/admin/users?search=&role=` | 🔒 ADMIN | Kullanıcı listesi |
+| **PATCH** | `/api/admin/users/:id/role` | 🔒 ADMIN | `{ role }` → rol ver / al (`409` son yönetici) |
+| **PATCH** | `/api/admin/users/:id/verify` | 🔒 ADMIN | `{ isVerified }` → doğrula / kaldır |
+| **DELETE** | `/api/admin/users/:id` | 🔒 ADMIN | Kullanıcıyı sil (`409` kendini silemezsin) |
+| **GET** | `/api/admin/statistics`, `/api/admin/verifications` | 🔒 ADMIN | Panel özeti, doğrulama bekleyenler |
+
+### Middleware (`server/src/middlewares/auth.ts`)
+
+| Middleware | Ne yapar? |
+| :--- | :--- |
+| `authenticate` | `Bearer` token'ı doğrular, iptal edilmiş mi bakar, kullanıcıyı ve **güncel rolünü veritabanından** okuyup `req.user`'a koyar. Hata → `401 { error: "unauthorized" }` |
+| `authorize([roller])` | `req.user.role` listede değilse `403 { error: "forbidden" }` |
+| `selfOrAdmin("id")` | `/:id` giriş yapan kullanıcının kendisi değilse (ve ADMIN değilse) `403` |
+
+Örnek: `POST /api/users/:id/jobs` → `authenticate` → `selfOrAdmin` → `validateJobPosting` → controller.
+
+### Client tarafı
+
+| Parça | Dosya | Görev |
+| :--- | :--- | :--- |
+| Oturum | `client/src/lib/auth.tsx` | `AuthProvider` / `useAuth()`: token `localStorage`'da, açılışta `GET /auth/me` ile doğrulanır, `signOut()` sunucuda token'ı iptal eder |
+| Sayfa koruması | `client/src/components/RequireAuth.tsx` | Giriş yoksa `/login?next=…`, rol uygun değilse 403 kartı |
+| Dinamik menü | `client/src/components/Navbar.tsx` | Menü öğeleri role göre: ziyaretçi → herkese açık sayfalar; giriş → Mentorluk, Profilim, Başvurularım; ALUMNI/FACULTY/ADMIN → İlanlarım; ADMIN → Yönetim paneli. Altta ad, rol ve **Çıkış yap** |
+| Kayıt / giriş | `/register`, `/login` | Alan hataları sunucunun `fields` cevabından, alanın altında gösterilir; girişten sonra role göre yönlendirme (`ADMIN` → `/admin`, diğerleri → `/me`) |
+| Kullanıcıya özel sayfalar | `/me`, `/me/applications`, `/me/jobs` | Profilim (görüntüle + düzenle), Başvurularım, İlanlarım (+ yeni ilan) |
+| Yönetim paneli | `/admin` (yalnızca ADMIN) | Özet, doğrulama bekleyenler, **kullanıcılar ve roller** tablosu: ara, rol değiştir, doğrula, sil |
+
+> Menüde bir bağlantının görünmemesi güvenlik değildir; aynı kurallar sunucuda `authorize` / `selfOrAdmin` ile de uygulanır. Doğrudan API'ye istek atan biri de 401/403 alır.
+
+### Yönetici hesabı
+
+Seed iki yönetici oluşturur (şifre: `Password123!`):
+
+| Hesap | Rol |
+| :--- | :--- |
+| `ahmet.sahin@istanbul.edu.tr` (Ahmet Şahin, proje sahibi) | `ADMIN` |
+| `admin@istanbul.edu.tr` (Sistem Yöneticisi) | `ADMIN` |
+
+Diğer seed hesapları: `emre.akadal@istanbul.edu.tr` (FACULTY), `elif.kaya@istanbul.edu.tr` (ALUMNI), `can.ozturk@istanbul.edu.tr` (STUDENT). Giriş sayfasındaki **Demo hesapları** düğmeleri formu doldurur.
+
+Kendi kaydettiğin bir hesabı yönetici yapmak için (`server/` klasöründe):
+
+```bash
+npm run make-admin -- senin@e-postan.com
+```
+
+Sonraki yöneticiler yönetim panelinden (`/admin` → Kullanıcılar ve roller → Rol) atanır.
 
 ---
 
@@ -359,6 +434,7 @@ npm run dev      # http://localhost:3000
 
 ## 🔐 Ortam Değişkenleri (Environment Variables)
 
+- **`JWT_SECRET`**, **`JWT_EXPIRES_IN`** (`server/.env`): token imzalama anahtarı ve süresi (varsayılan `7d`). Gerçek ortamda uzun, rastgele bir `JWT_SECRET` kullanın.
 - **`server/.env`**: `npm run dev`, Prisma CLI ve seed bunu okur. `server/.env.example`'dan kopyalanır (adım 3).
 - **Kök `.env`** (opsiyonel): sadece `docker compose` okur (DB kullanıcı/şifre/port). Yoksa varsayılanlar kullanılır: `postgres` / `postgres` / `alumni_db` / `5432`. Oluşturmak için kök dizinde `cp .env.example .env`.
 - `.env` dosyaları `.gitignore` içindedir. Repoda yalnızca hassas bilgi içermeyen şablonlar (`.env.example`, `.example.env`) bulunur.

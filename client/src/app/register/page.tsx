@@ -6,6 +6,7 @@ import Link from "next/link";
 import Mark from "@/components/Mark";
 import AuthAside from "@/components/AuthAside";
 import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 
 type FieldErrors = Record<string, string>;
 
@@ -32,6 +33,7 @@ function describedBy(...ids: (string | false | undefined)[]) {
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { signIn } = useAuth();
   const [role, setRole] = useState<"ALUMNI" | "STUDENT">("ALUMNI");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -40,6 +42,10 @@ export default function RegisterPage() {
   const [department, setDepartment] = useState("Bilgisayar Mühendisliği");
   const [graduationYear, setGraduationYear] = useState("2022");
   const [headline, setHeadline] = useState("");
+  const [company, setCompany] = useState("");
+  const [location, setLocation] = useState("");
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(false);
@@ -57,20 +63,27 @@ export default function RegisterPage() {
         role,
         firstName,
         lastName,
-        headline: headline || `${department} ${role === "ALUMNI" ? "Mezunu" : "Öğrencisi"}`,
+        headline: headline || `${department} ${role === "ALUMNI" ? "mezunu" : "öğrencisi"}`,
         department,
         graduationYear: Number(graduationYear),
+        company,
+        location,
+        acceptTerms,
       });
 
       if (res.data?.data?.token) {
-        localStorage.setItem("alumni_token", res.data.data.token);
-        localStorage.setItem("alumni_user", JSON.stringify(res.data.data.user));
-        router.push("/alumni");
+        signIn(res.data.data.token, res.data.data.user);
+        setNotice(res.data.message || "Hesabın oluşturuldu.");
+        router.push("/me?welcome=1");
       }
     } catch (err: any) {
       const data = err.response?.data;
       if (data?.fields && typeof data.fields === "object") setFieldErrors(data.fields);
-      setError(data?.message || "Hesap oluşturulamadı. Bilgilerini kontrol edip tekrar dene.");
+      setError(
+        data?.fields
+          ? "Bazı alanlar eksik ya da hatalı. Alanların altındaki notlara bak."
+          : data?.message || data?.error || "Sunucuya ulaşılamadı. Biraz sonra tekrar dene."
+      );
     } finally {
       setLoading(false);
     }
@@ -99,6 +112,11 @@ export default function RegisterPage() {
         {error && (
           <div role="alert" className="alert alert-error mt-5">
             {error}
+          </div>
+        )}
+        {notice && (
+          <div role="status" className="alert alert-success mt-5">
+            {notice}
           </div>
         )}
 
@@ -196,7 +214,7 @@ export default function RegisterPage() {
               id="password"
               type="password"
               required
-              minLength={6}
+              minLength={8}
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -205,7 +223,7 @@ export default function RegisterPage() {
               aria-describedby={describedBy("password-hint", errId("password"))}
             />
             <p id="password-hint" className="hint">
-              En az 6 karakter.
+              En az 8 karakter; en az bir harf ve bir rakam.
             </p>
             {fe("password")}
           </div>
@@ -270,6 +288,67 @@ export default function RegisterPage() {
               Boş bırakırsan bölümün ve durumun yazılır.
             </p>
             {fe("headline")}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="company" className="label">
+                Şirket / kurum <span className="font-normal text-muted">(isteğe bağlı)</span>
+              </label>
+              <input
+                id="company"
+                type="text"
+                autoComplete="organization"
+                value={company}
+                onChange={(e) => setCompany(e.target.value)}
+                placeholder="Trendyol"
+                className="input"
+                aria-invalid={Boolean(fieldErrors.company)}
+                aria-describedby={errId("company")}
+              />
+              {fe("company")}
+            </div>
+            <div>
+              <label htmlFor="location" className="label">
+                Şehir <span className="font-normal text-muted">(isteğe bağlı)</span>
+              </label>
+              <input
+                id="location"
+                type="text"
+                autoComplete="address-level2"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="İstanbul"
+                className="input"
+                aria-invalid={Boolean(fieldErrors.location)}
+                aria-describedby={errId("location")}
+              />
+              {fe("location")}
+            </div>
+          </div>
+
+          {role === "ALUMNI" && (
+            <p className="alert alert-info">
+              Mezun hesapları bir yöneticinin doğrulamasından sonra mezun dizininde görünür.
+            </p>
+          )}
+
+          <div>
+            <label className="flex items-start gap-2.5 text-sm text-ink">
+              <input
+                type="checkbox"
+                checked={acceptTerms}
+                onChange={(e) => setAcceptTerms(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+                aria-invalid={Boolean(fieldErrors.acceptTerms)}
+                aria-describedby={errId("acceptTerms")}
+                required
+              />
+              <span>
+                Bilgilerimin İstanbul Üniversitesi mezun ağında görünmesini ve kullanım koşullarını kabul ediyorum.
+              </span>
+            </label>
+            {fe("acceptTerms")}
           </div>
 
           <button type="submit" disabled={loading} className="btn-primary w-full">

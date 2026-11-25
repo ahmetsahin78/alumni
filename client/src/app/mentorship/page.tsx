@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { api, MOCK_ALUMNI } from "@/lib/api";
 import Avatar from "@/components/Avatar";
+import RequireAuth from "@/components/RequireAuth";
 
 const MOCK_REQUESTS = [
   {
@@ -45,7 +46,7 @@ function formatDate(value?: string) {
   return new Date(value).toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" });
 }
 
-export default function MentorshipPage() {
+function MentorshipPage() {
   const [activeTab, setActiveTab] = useState<"mentors" | "my_requests">("mentors");
   const mentors = MOCK_ALUMNI.filter((a) => a.profile.isMentor);
   const [requests, setRequests] = useState<any[]>(MOCK_REQUESTS);
@@ -237,5 +238,13 @@ export default function MentorshipPage() {
         </aside>
       </div>
     </>
+  );
+}
+
+export default function Page() {
+  return (
+    <RequireAuth>
+      <MentorshipPage />
+    </RequireAuth>
   );
 }

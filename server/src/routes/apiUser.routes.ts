@@ -12,6 +12,7 @@ import { Router } from "express";
 import { ApiUserController } from "../controllers/ApiUserController";
 import { ApiJobController } from "../controllers/ApiJobController";
 import { validateJobPosting } from "../middlewares/validateJobPosting";
+import { authenticate, selfOrAdmin } from "../middlewares/auth";
 
 const router = Router();
 
@@ -22,14 +23,14 @@ router.get("/", ApiUserController.getUsers);
 router.post("/", ApiUserController.createUser);
 
 // POST /api/users/:id/jobs -> Kullanıcı adına iş ilanı oluştur
-//   validateJobPosting (400 validation failed) -> controller (404 bilinmeyen kullanıcı / 201)
-router.post("/:id/jobs", validateJobPosting, ApiJobController.createForUser);
+//   authenticate (401) -> selfOrAdmin (403) -> validateJobPosting (400) -> controller (404 / 201)
+router.post("/:id/jobs", authenticate, selfOrAdmin("id"), validateJobPosting, ApiJobController.createForUser);
 
 // GET /api/users/:id/jobs -> Kullanıcının iş ilanları (bilinmeyen kullanıcı 404)
 router.get("/:id/jobs", ApiJobController.listForUser);
 
 // GET /api/users/:id/applications -> Kullanıcının yaptığı başvurular
-router.get("/:id/applications", ApiJobController.listApplicationsOfUser);
+router.get("/:id/applications", authenticate, selfOrAdmin("id"), ApiJobController.listApplicationsOfUser);
 
 // GET /api/users/:id -> ID'ye göre tekil kullanıcı getir (ilanları "jobs" alanında)
 router.get("/:id", ApiUserController.getUserById);

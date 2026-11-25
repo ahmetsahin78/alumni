@@ -1,42 +1,63 @@
-import { Request, Response, NextFunction } from "express";
-import { AdminService } from "../services/admin.service";
+/**
+ * ============================================================================
+ * AdminController — yönetim paneli API'si (yalnızca ADMIN)
+ * ============================================================================
+ *   GET    /api/admin/statistics          -> sistem özeti
+ *   GET    /api/admin/users?search=&role= -> kullanıcı listesi
+ *   PATCH  /api/admin/users/:id/role      -> rol ver / al        (409 son yönetici)
+ *   PATCH  /api/admin/users/:id/verify    -> doğrula / reddet
+ *   DELETE /api/admin/users/:id           -> kullanıcıyı sil      (kendini silemezsin)
+ *   GET    /api/admin/verifications       -> doğrulama bekleyenler
+ *   PATCH  /api/admin/verifications/:id   -> doğrula / reddet (eski uç nokta)
+ * ============================================================================
+ */
+
+import { Response, NextFunction } from "express";
 import { Role } from "@prisma/client";
+import { AdminService } from "../services/admin.service";
+import { AuthRequest } from "../middlewares/auth";
+import { changeRoleSchema } from "../validations/auth.validation";
 
 export class AdminController {
-  static async getStatistics(req: Request, res: Response, next: NextFunction) {
+  static async getStatistics(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      const stats = await AdminService.getStatistics();
-      return res.status(200).json({ success: true, data: stats });
+      return res.status(200).json({ success: true, data: await AdminService.getStatistics() });
     } catch (error) {
       return next(error);
     }
   }
 
-  static async getPendingUsers(req: Request, res: Response, next: NextFunction) {
+  static async listUsers(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      const pendingUsers = await AdminService.getPendingUsers();
-      return res.status(200).json({ success: true, data: pendingUsers });
+      const role = Object.values(Role).includes(req.query.role as Role) ? (req.query.role as Role) : undefined;
+      const users = await AdminService.listUsers(req.query.search ? String(req.query.search) : undefined, role);
+      return res.status(200).json({ success: true, data: users });
     } catch (error) {
       return next(error);
     }
   }
 
-  static async verifyUser(req: Request, res: Response, next: NextFunction) {
+  static async getPendingUsers(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      const { id } = req.params as { id: string };
-      const { isVerified } = req.body;
+      return res.status(200).json({ success: true, data: await AdminService.getPendingUsers() });
+    } catch (error) {
+      return next(error);
+    }
+  }
 
+  static async verifyUser(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      const { isVerified } = req.body ?? {};
       if (typeof isVerified !== "boolean") {
         return res.status(400).json({
-          success: false,
-          message: "isVerified (boolean) alanı zorunludur.",
+          error: "validation failed",
+          fields: { isVerified: "isVerified true ya da false olmalı." },
         });
       }
-
-      const updated = await AdminService.verifyUser(id, isVerified);
+      const updated = await AdminService.verifyUser(String(req.params.id), isVerified);
       return res.status(200).json({
         success: true,
-        message: `Kullanıcı ${isVerified ? "doğrulandı" : "reddedildi"}.`,
+        message: `Kullanıcı ${isVerified ? "doğrulandı" : "doğrulaması kaldırıldı"}.`,
         data: updated,
       });
     } catch (error) {
@@ -44,24 +65,23 @@ export class AdminController {
     }
   }
 
-  static async updateUserRole(req: Request, res: Response, next: NextFunction) {
+  static async updateUserRole(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      const { id } = req.params as { id: string };
-      const { role } = req.body;
+      const { role } = changeRoleSchema.parse(req.body);
+      const updated = await AdminService.updateUserRole(String(req.params.id), role as Role);
+      return res.status(200).json({ success: true, message: "Kullanıcının rolü güncellendi.", data: updated });
+    } catch (error) {
+      return next(error);
+    }
+  }
 
-      if (!role || !Object.values(Role).includes(role)) {
-        return res.status(400).json({
-          success: false,
-          message: "Geçerli bir kullanıcı rolü (STUDENT, ALUMNI, ADMIN) girilmelidir.",
-        });
+  static async deleteUser(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (req.user!.id === String(req.params.id)) {
+        return res.status(409).json({ success: false, error: "Kendi hesabını yönetim panelinden silemezsin." });
       }
-
-      const updated = await AdminService.updateUserRole(id, role);
-      return res.status(200).json({
-        success: true,
-        message: "Kullanıcı rolü güncellendi.",
-        data: updated,
-      });
+      await AdminService.deleteUser(String(req.params.id));
+      return res.status(200).json({ success: true, message: "Kullanıcı silindi." });
     } catch (error) {
       return next(error);
     }

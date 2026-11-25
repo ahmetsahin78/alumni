@@ -147,6 +147,8 @@ async function runCourseAssignmentTests() {
 
     let createdJobId: number | null = null;
     let applicantId: string | null = null;
+    let adminToken = "";
+    let applicantToken = "";
 
     if (!dbReady) {
       console.log("⚠️  Veritabanı yok: jobs/applications testleri atlandı.");
@@ -158,23 +160,37 @@ async function runCourseAssignmentTests() {
         body: JSON.stringify(body),
       });
       const unknownUser = "00000000-0000-0000-0000-000000000000";
+      const authed = (token: string, body?: unknown, method = "POST") => ({
+        method,
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+
+      // Seed yöneticisiyle giriş (ilanları başkası adına açabilmek için ADMIN)
+      const adminLogin: any = await (
+        await fetch(`${baseUrl}/api/auth/login`, json({ email: "admin@istanbul.edu.tr", password: "Password123!" }))
+      ).json();
+      adminToken = adminLogin?.data?.token ?? "";
+      assert(Boolean(adminToken), "Seed admin can log in (POST /api/auth/login)");
 
       // POST /api/users/:id/jobs
+      const noTokenJob = await fetch(`${baseUrl}/api/users/${createdUserId}/jobs`, json({ title: "x", company: "y" }));
+      assert(noTokenJob.status === 401, "POST /api/users/:id/jobs without token returns 401");
       const jobRes = await fetch(
         `${baseUrl}/api/users/${createdUserId}/jobs`,
-        json({ title: "Test Engineer", company: "TÜBİTAK", location: "Ankara", description: "Test ilanı" })
+        authed(adminToken, { title: "Test Engineer", company: "TÜBİTAK", location: "Ankara", description: "Test ilanı" })
       );
       assert(jobRes.status === 201, "POST /api/users/:id/jobs returns 201");
       const job: any = await jobRes.json();
       createdJobId = job.id;
       assert(Number.isInteger(job.id) && job.authorId === createdUserId, "Created job has INT id and correct authorId");
 
-      const badJobRes = await fetch(`${baseUrl}/api/users/${createdUserId}/jobs`, json({ title: "Eksik" }));
+      const badJobRes = await fetch(`${baseUrl}/api/users/${createdUserId}/jobs`, authed(adminToken, { title: "Eksik" }));
       assert(badJobRes.status === 400, "POST /api/users/:id/jobs with missing fields returns 400");
 
       const unknownJobRes = await fetch(
         `${baseUrl}/api/users/${unknownUser}/jobs`,
-        json({ title: "x", company: "x", location: "x", description: "x" })
+        authed(adminToken, { title: "x", company: "x", location: "x", description: "x" })
       );
       assert(unknownJobRes.status === 404, "POST /api/users/:id/jobs for unknown user returns 404");
 
@@ -189,33 +205,114 @@ async function runCourseAssignmentTests() {
       const withJobs: any = await (await fetch(`${baseUrl}/api/users/${createdUserId}`)).json();
       assert(Array.isArray(withJobs.jobs) && withJobs.jobs[0]?.id === createdJobId, "GET /api/users/:id includes the user's jobs");
 
-      // Başvuran kullanıcı
-      const applicantRes = await fetch(
-        `${baseUrl}/api/users`,
-        json({ name: "Test Basvuran", email: `basvuran.${Date.now()}@istanbul.edu.tr`, graduationYear: 2025 })
-      );
+      // Başvuran kullanıcı: /api/auth/register ile kayıt olur, token alır
+      const applicantEmail = `basvuran.${Date.now()}@ogr.iu.edu.tr`;
+      const registerBody = {
+        firstName: "Test",
+        lastName: "Başvuran",
+        email: applicantEmail,
+        password: "Sifre1234",
+        role: "STUDENT",
+        department: "İktisat",
+        graduationYear: 2027,
+        acceptTerms: true,
+      };
+      const applicantRes = await fetch(`${baseUrl}/api/auth/register`, json(registerBody));
       const applicant: any = await applicantRes.json();
-      applicantId = applicant.id;
+      assert(applicantRes.status === 201 && Boolean(applicant.data?.token), "POST /api/auth/register returns 201 + token");
+      applicantId = applicant.data?.user?.id ?? null;
+      applicantToken = applicant.data?.token ?? "";
 
-      // POST /api/jobs/:id/applications -> 201, 409, 404
-      const applyRes = await fetch(`${baseUrl}/api/jobs/${createdJobId}/applications`, json({ userId: applicantId }));
+      // POST /api/jobs/:id/applications -> 401, 201, 409, 404
+      const applyNoToken = await fetch(`${baseUrl}/api/jobs/${createdJobId}/applications`, json({}));
+      assert(applyNoToken.status === 401, "Application without token returns 401");
+      const applyRes = await fetch(`${baseUrl}/api/jobs/${createdJobId}/applications`, authed(applicantToken, {}));
       assert(applyRes.status === 201, "POST /api/jobs/:id/applications returns 201");
-      const applyAgain = await fetch(`${baseUrl}/api/jobs/${createdJobId}/applications`, json({ userId: applicantId }));
+      const applyAgain = await fetch(`${baseUrl}/api/jobs/${createdJobId}/applications`, authed(applicantToken, {}));
       assert(applyAgain.status === 409, "Second application by same user returns 409");
-      const applyNoJob = await fetch(`${baseUrl}/api/jobs/999999/applications`, json({ userId: applicantId }));
+      const applyNoJob = await fetch(`${baseUrl}/api/jobs/999999/applications`, authed(applicantToken, {}));
       assert(applyNoJob.status === 404, "Application to unknown job returns 404");
-      const applyNoUser = await fetch(`${baseUrl}/api/jobs/${createdJobId}/applications`, json({ userId: unknownUser }));
-      assert(applyNoUser.status === 404, "Application by unknown user returns 404");
+      const applyNoUser = await fetch(
+        `${baseUrl}/api/jobs/${createdJobId}/applications`,
+        authed(adminToken, { userId: unknownUser })
+      );
+      assert(applyNoUser.status === 404, "Application by unknown user (admin on behalf) returns 404");
 
       // İki liste
       const applicants: any = await (await fetch(`${baseUrl}/api/jobs/${createdJobId}/applications`)).json();
       assert(applicants.length === 1 && applicants[0].user?.id === applicantId, "GET /api/jobs/:id/applications lists applicants");
-      const myApps: any = await (await fetch(`${baseUrl}/api/users/${applicantId}/applications`)).json();
+      const myApps: any = await (
+        await fetch(`${baseUrl}/api/users/${applicantId}/applications`, authed(applicantToken, undefined, "GET"))
+      ).json();
       assert(myApps.length === 1 && myApps[0].job?.id === createdJobId, "GET /api/users/:id/applications lists the user's applications");
 
       // HTML sayfa: kullanıcının ilanları görünüyor
       const pageHtml = await (await fetch(`${baseUrl}/users/${createdUserId}`)).text();
       assert(pageHtml.includes("Test Engineer"), "GET /users/:id page shows the user's postings");
+
+      // ------------------------------------------------------------------
+      // 3.A Authentication & Authorization
+      // ------------------------------------------------------------------
+      console.log("\n--- 3.A Auth Tests (register, login, logout, roles) ---");
+      const badRegister = await fetch(
+        `${baseUrl}/api/auth/register`,
+        json({ ...registerBody, email: "x", password: "123", role: "ADMIN" })
+      );
+      const badRegisterBody: any = await badRegister.json();
+      assert(badRegister.status === 400 && badRegisterBody.error === "validation failed", "Invalid register body returns 400 validation failed");
+      assert(
+        Boolean(badRegisterBody.fields?.email && badRegisterBody.fields?.password && badRegisterBody.fields?.role),
+        "400 lists email, password and role (ADMIN cannot self-register)"
+      );
+      const dupRegister = await fetch(`${baseUrl}/api/auth/register`, json(registerBody));
+      assert(dupRegister.status === 409, "Register with an existing e-mail returns 409");
+
+      const wrongLogin = await fetch(`${baseUrl}/api/auth/login`, json({ email: applicantEmail, password: "yanlis123" }));
+      assert(wrongLogin.status === 401, "Login with wrong password returns 401");
+      const loginRes: any = await (
+        await fetch(`${baseUrl}/api/auth/login`, json({ email: applicantEmail, password: "Sifre1234" }))
+      ).json();
+      const sessionToken: string = loginRes?.data?.token ?? "";
+      assert(
+        loginRes?.data?.user?.role === "STUDENT" && !("passwordHash" in (loginRes?.data?.user ?? {})),
+        "Login returns user (role, no password hash)"
+      );
+
+      const meNoToken = await fetch(`${baseUrl}/api/auth/me`);
+      assert(meNoToken.status === 401, "GET /api/auth/me without token returns 401");
+      const meRes = await fetch(`${baseUrl}/api/auth/me`, authed(sessionToken, undefined, "GET"));
+      const me: any = await meRes.json();
+      assert(meRes.status === 200 && me.data?.email === applicantEmail, "GET /api/auth/me returns the logged-in user");
+
+      const patchMe = await fetch(`${baseUrl}/api/auth/me`, authed(sessionToken, { headline: "Stajyer adayı" }, "PATCH"));
+      const patched: any = await patchMe.json();
+      assert(patchMe.status === 200 && patched.data?.profile?.headline === "Stajyer adayı", "PATCH /api/auth/me updates own profile");
+
+      const otherApps = await fetch(`${baseUrl}/api/users/${createdUserId}/applications`, authed(sessionToken, undefined, "GET"));
+      assert(otherApps.status === 403, "Reading another user's applications returns 403");
+
+      const studentAdmin = await fetch(`${baseUrl}/api/admin/users`, authed(sessionToken, undefined, "GET"));
+      assert(studentAdmin.status === 403, "STUDENT on /api/admin/users returns 403");
+      const adminUsers = await fetch(
+        `${baseUrl}/api/admin/users?search=${encodeURIComponent(applicantEmail)}`,
+        authed(adminToken, undefined, "GET")
+      );
+      const adminUsersBody: any = await adminUsers.json();
+      assert(adminUsers.status === 200 && adminUsersBody.data?.length === 1, "ADMIN lists and searches users");
+
+      const promote = await fetch(`${baseUrl}/api/admin/users/${applicantId}/role`, authed(adminToken, { role: "ALUMNI" }, "PATCH"));
+      assert(promote.status === 200, "ADMIN changes a user's role");
+      const meAfter: any = await (await fetch(`${baseUrl}/api/auth/me`, authed(sessionToken, undefined, "GET"))).json();
+      assert(meAfter.data?.role === "ALUMNI", "New role applies on the next request (role read from DB)");
+
+      const logout = await fetch(`${baseUrl}/api/auth/logout`, authed(sessionToken, undefined, "POST"));
+      assert(logout.status === 200, "POST /api/auth/logout returns 200");
+      const meAfterLogout = await fetch(`${baseUrl}/api/auth/me`, authed(sessionToken, undefined, "GET"));
+      assert(meAfterLogout.status === 401, "Token is rejected after logout (401)");
+
+      const adminMe: any = await (await fetch(`${baseUrl}/api/auth/me`, authed(adminToken, undefined, "GET"))).json();
+      const selfDelete = await fetch(`${baseUrl}/api/admin/users/${adminMe.data?.id}`, authed(adminToken, undefined, "DELETE"));
+      assert(selfDelete.status === 409, "Admin cannot delete own account from the panel (409)");
     }
 
     // 3.6 DELETE /api/users/:id
@@ -457,7 +554,17 @@ async function runCourseAssignmentTests() {
     const anyUser = "00000000-0000-0000-0000-000000000000";
 
     // 9.1 Validation: title & company zorunlu
-    const vEmpty = await fetch(`${baseUrl}/api/users/${anyUser}/jobs`, post("{}"));
+    const noAuth = await fetch(`${baseUrl}/api/users/${anyUser}/jobs`, post("{}"));
+    const noAuthBody: any = await noAuth.json();
+    assert(noAuth.status === 401 && noAuthBody.error === "unauthorized", "Auth middleware: no token -> 401 before validation");
+    // Doğrulama testleri yönetici token'ı ister (veritabanı yoksa yalnızca 401 kontrolü yapılır)
+    const withAuth = (body: string) => ({
+      ...post(body),
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${adminToken}` },
+    });
+    if (!adminToken) console.log("⚠️  Veritabanı yok: token gerektiren doğrulama testleri atlandı.");
+    if (adminToken) {
+    const vEmpty = await fetch(`${baseUrl}/api/users/${anyUser}/jobs`, withAuth("{}"));
     const vEmptyBody: any = await vEmpty.json();
     assert(vEmpty.status === 400, "Empty job body returns 400 (validation runs before controller)");
     assert(vEmptyBody.error === "validation failed", "400 body has error: 'validation failed'");
@@ -467,10 +574,11 @@ async function runCourseAssignmentTests() {
     // 9.2 Validation: title en fazla 120 karakter
     const vLong = await fetch(
       `${baseUrl}/api/users/${anyUser}/jobs`,
-      post(JSON.stringify({ title: "x".repeat(121), company: "ACME" }))
+      withAuth(JSON.stringify({ title: "x".repeat(121), company: "ACME" }))
     );
     const vLongBody: any = await vLong.json();
     assert(vLong.status === 400 && /120/.test(vLongBody.fields?.title ?? ""), "Title longer than 120 chars returns 400");
+    }
 
     // 9.3 Bozuk JSON -> 400 (500 değil)
     const badJson = await fetch(`${baseUrl}/api/users/${anyUser}/jobs`, post("{ title: "));

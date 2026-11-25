@@ -1,79 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import RequireAuth from "@/components/RequireAuth";
+import AdminUsers from "@/components/AdminUsers";
 import Avatar from "@/components/Avatar";
 import { api } from "@/lib/api";
-
-const MOCK_STATS = {
-  overview: {
-    totalUsers: 1420,
-    totalAlumni: 890,
-    totalStudents: 520,
-    totalMentors: 114,
-    totalJobs: 48,
-    totalEvents: 12,
-    employedAlumniCount: 785,
-    employmentRate: 88,
-    unverifiedAlumni: 4,
-  },
-  charts: {
-    industryDistribution: [
-      { name: "Teknoloji / Yazılım", count: 320, percentage: 36 },
-      { name: "Finans & Bankacılık", count: 210, percentage: 24 },
-      { name: "Hukuk & Danışmanlık", count: 145, percentage: 16 },
-      { name: "Sağlık & Biyoteknoloji", count: 110, percentage: 12 },
-      { name: "Eğitim & Akademi", count: 70, percentage: 8 },
-      { name: "Diğer Sektörler", count: 35, percentage: 4 },
-    ],
-    topCompanies: [
-      { company: "TechCorp", count: 42 },
-      { company: "FinScale", count: 28 },
-      { company: "Global Analytics", count: 24 },
-      { company: "Demir Hukuk", count: 18 },
-      { company: "Trendyol", count: 15 },
-    ],
-    graduationYearDistribution: [
-      { year: 2020, count: 160 },
-      { year: 2021, count: 180 },
-      { year: 2022, count: 210 },
-      { year: 2023, count: 240 },
-      { year: 2024, count: 100 },
-    ],
-  },
-};
-
-const MOCK_PENDING_USERS = [
-  {
-    id: "p-1",
-    email: "berkay.k@istanbul.edu.tr",
-    role: "ALUMNI",
-    isVerified: false,
-    createdAt: "2026-11-14T09:20:00Z",
-    profile: {
-      firstName: "Berkay",
-      lastName: "Korkmaz",
-      headline: "Frontend Dev @ SoftSolutions",
-    },
-    academicHistories: [
-      { department: "Bilgisayar Mühendisliği", graduationYear: 2022 },
-    ],
-  },
-  {
-    id: "p-2",
-    email: "selin.t@istanbul.edu.tr",
-    role: "ALUMNI",
-    isVerified: false,
-    createdAt: "2026-11-18T16:05:00Z",
-    profile: {
-      firstName: "Selin",
-      lastName: "Tekin",
-      headline: "Junior Financial Analyst @ Akbank",
-    },
-    academicHistories: [
-      { department: "İktisat", graduationYear: 2023 },
-    ],
-  },
-];
 
 const ROLE_LABELS: Record<string, string> = {
   ALUMNI: "Mezun",
@@ -91,9 +22,10 @@ function formatDate(value?: string) {
   return d.toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" });
 }
 
-export default function AdminDashboardPage() {
-  const [stats, setStats] = useState<any>(MOCK_STATS);
-  const [pendingUsers, setPendingUsers] = useState<any[]>(MOCK_PENDING_USERS);
+function AdminDashboard() {
+  const [stats, setStats] = useState<any>(null);
+  const [pendingUsers, setPendingUsers] = useState<any[]>([]);
+  const [loadError, setLoadError] = useState("");
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -111,7 +43,7 @@ export default function AdminDashboardPage() {
         setPendingUsers(pendingRes.data.data);
       }
     } catch {
-      // Geliştirmede mock veriler kalır
+      setLoadError("Yönetim verileri yüklenemedi. Sunucu çalışıyor mu?");
     }
   };
 
@@ -119,11 +51,13 @@ export default function AdminDashboardPage() {
     try {
       await api.patch(`/admin/verifications/${userId}`, { isVerified: approve });
     } catch {
-      // Yerel fallback
+      setActionMessage("İşlem yapılamadı.");
+      return;
     }
 
     setPendingUsers((prev) => prev.filter((u) => u.id !== userId));
     setActionMessage(approve ? "Kayıt onaylandı, mezun rozeti tanımlandı." : "Kayıt reddedildi.");
+    fetchAdminData();
     setTimeout(() => setActionMessage(null), 3000);
   };
 
@@ -137,9 +71,14 @@ export default function AdminDashboardPage() {
       <header className="page-head !mb-0">
         <div>
           <h1 className="page-title">Yönetim paneli</h1>
-          <p className="page-sub">Doğrulama bekleyen kayıtlar ve ağın genel durumu.</p>
+          <p className="page-sub">Doğrulama bekleyen kayıtlar, kullanıcı rolleri ve ağın genel durumu.</p>
         </div>
       </header>
+      {loadError && (
+        <div role="alert" className="alert alert-error">
+          {loadError}
+        </div>
+      )}
 
       <section aria-labelledby="overview-title">
         <h2 id="overview-title" className="sr-only">
@@ -348,6 +287,15 @@ export default function AdminDashboardPage() {
           </p>
         </section>
       </div>
+      <AdminUsers onChange={fetchAdminData} />
     </div>
+  );
+}
+
+export default function AdminDashboardPage() {
+  return (
+    <RequireAuth roles={["ADMIN"]}>
+      <AdminDashboard />
+    </RequireAuth>
   );
 }

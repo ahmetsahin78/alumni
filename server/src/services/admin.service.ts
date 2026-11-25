@@ -115,11 +115,64 @@ export class AdminService {
     });
   }
 
+  /** Yönetim paneli kullanıcı listesi: arama + rol filtresi */
+  static async listUsers(search?: string, role?: Role) {
+    const q = search?.trim();
+    return prisma.user.findMany({
+      where: {
+        ...(role ? { role } : {}),
+        ...(q
+          ? {
+              OR: [
+                { email: { contains: q, mode: "insensitive" } },
+                { name: { contains: q, mode: "insensitive" } },
+                { department: { contains: q, mode: "insensitive" } },
+              ],
+            }
+          : {}),
+      },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        isVerified: true,
+        department: true,
+        graduationYear: true,
+        company: true,
+        createdAt: true,
+        _count: { select: { jobPostings: true, applications: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+
+  /** Son yöneticinin rolü düşürülemez ya da silinemez (sistem yöneticisiz kalmasın). */
+  private static async assertNotLastAdmin(userId: string) {
+    const target = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+    if (!target) {
+      const e: any = new Error("Kullanıcı bulunamadı.");
+      e.statusCode = 404;
+      throw e;
+    }
+    if (target.role === Role.ADMIN && (await prisma.user.count({ where: { role: Role.ADMIN } })) <= 1) {
+      const e: any = new Error("Sistemdeki son yöneticinin rolü değiştirilemez ya da silinemez.");
+      e.statusCode = 409;
+      throw e;
+    }
+  }
+
   static async updateUserRole(userId: string, role: Role) {
+    if (role !== Role.ADMIN) await this.assertNotLastAdmin(userId);
     return prisma.user.update({
       where: { id: userId },
-      data: { role },
-      include: { profile: true },
+      data: { role, ...(role === Role.ADMIN || role === Role.FACULTY ? { isVerified: true } : {}) },
+      select: { id: true, email: true, name: true, role: true, isVerified: true },
     });
+  }
+
+  static async deleteUser(userId: string) {
+    await this.assertNotLastAdmin(userId);
+    await prisma.user.delete({ where: { id: userId } });
   }
 }
