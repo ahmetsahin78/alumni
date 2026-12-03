@@ -15,12 +15,12 @@ jobs:
         working-directory: ./server
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
           cache: "npm"
           cache-dependency-path: server/package-lock.json
 
@@ -41,12 +41,12 @@ jobs:
         working-directory: ./client
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
           cache: "npm"
           cache-dependency-path: client/package-lock.json
 
@@ -56,5 +56,6 @@ jobs:
       - name: Type check
         run: npx tsc --noEmit
 
+      # next build, DM Sans yazı tipini Google Fonts'tan indirir; ağ anlık hata verirse bir kez daha dener
       - name: Build Next.js
-        run: npm run build
+        run: npm run build || (sleep 10 && npm run build)
