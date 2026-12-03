@@ -84,7 +84,8 @@ export class AuthService {
     });
 
     // Dış servis: hoş geldin e-postası (gönderilemezse kayıt yine başarılı)
-    await MailService.welcome({ email: user.email, firstName: data.firstName, role: user.role });
+    // Arka planda gönderilir: kullanıcı e-posta sırasını beklemez, hata kaydı engellemez
+    void MailService.welcome({ email: user.email, firstName: data.firstName, role: user.role });
 
     return { token: this.generateToken(user), user: AvatarService.attach(user) };
   }
@@ -139,7 +140,8 @@ export class AuthService {
     });
 
     const firstName = user.profile?.firstName || user.name?.split(" ")[0] || "";
-    await MailService.passwordReset(
+    // Beklenmez: cevap süresi hesabın var olup olmadığını ele vermesin
+    void MailService.passwordReset(
       { email: user.email, firstName },
       clientUrl(`/reset-password?token=${token}`),
       RESET_TOKEN_MINUTES
@@ -163,7 +165,7 @@ export class AuthService {
     ]);
 
     const firstName = reset.user.profile?.firstName || reset.user.name?.split(" ")[0] || "";
-    await MailService.passwordChanged({ email: reset.user.email, firstName });
+    void MailService.passwordChanged({ email: reset.user.email, firstName });
   }
 
   static async updateProfile(userId: string, data: Record<string, any>) {
