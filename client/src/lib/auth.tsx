@@ -24,6 +24,7 @@ export interface SessionUser {
   department?: string | null;
   graduationYear?: number | null;
   company?: string | null;
+  avatarUrl?: string | null;
   profile?: { firstName: string; lastName: string; headline?: string | null } | null;
 }
 

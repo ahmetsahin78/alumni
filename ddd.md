@@ -251,6 +251,22 @@ Hata kodları: token yok / geçersiz / çıkış yapılmış → **401**, rol ye
 
 ---
 
+### 1b. `password_resets` (Şifre Sıfırlama İstekleri)
+`POST /api/auth/forgot-password` ile oluşturulur; e-postadaki bağlantı (`/reset-password?token=…`) bu kaydı kullanır.
+
+| Kolon | Tip | Kısıtlama | Açıklama |
+| :--- | :--- | :--- | :--- |
+| `id` | `INT` | `PRIMARY KEY, SERIAL` | Kayıt ID |
+| `userId` | `TEXT (UUID)` | `NOT NULL, FK -> users(id) ON DELETE CASCADE, INDEX` | Şifresi sıfırlanacak kullanıcı |
+| `tokenHash` | `TEXT` | `NOT NULL, UNIQUE` | Token'ın SHA-256 özeti. Düz token yalnızca e-postada bulunur, veritabanında tutulmaz. |
+| `expiresAt` | `TIMESTAMP` | `NOT NULL` | Oluşturulduktan 30 dakika sonra |
+| `usedAt` | `TIMESTAMP` | `NULLABLE` | Kullanıldığı an. Doluysa bağlantı bir daha çalışmaz; yeni istek eski kullanılmamış kayıtları da kapatır. |
+| `createdAt` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | İstek zamanı |
+
+**İlişki:** `users 1 — N password_resets`. Kullanıcı silinince istekleri de silinir.
+
+---
+
 ### 2. `profiles` (Genişletilmiş Mezun Profili)
 Kullanıcının detaylı biyografisi, sosyal ağları ve mentorluk tercihlerini barındıran 1:1 ilişki tablosudur.
 

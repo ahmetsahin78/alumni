@@ -1,5 +1,6 @@
 import prisma from "../prisma";
 import { Role } from "@prisma/client";
+import { AvatarService } from "./avatar/avatar.service";
 
 export class AdminService {
   static async getStatistics() {
@@ -118,7 +119,7 @@ export class AdminService {
   /** Yönetim paneli kullanıcı listesi: arama + rol filtresi */
   static async listUsers(search?: string, role?: Role) {
     const q = search?.trim();
-    return prisma.user.findMany({
+    const users = await prisma.user.findMany({
       where: {
         ...(role ? { role } : {}),
         ...(q
@@ -140,11 +141,13 @@ export class AdminService {
         department: true,
         graduationYear: true,
         company: true,
+        avatarUrl: true,
         createdAt: true,
         _count: { select: { jobPostings: true, applications: true } },
       },
       orderBy: { createdAt: "desc" },
     });
+    return users.map((u) => AvatarService.attach(u, 64));
   }
 
   /** Son yöneticinin rolü düşürülemez ya da silinemez (sistem yöneticisiz kalmasın). */

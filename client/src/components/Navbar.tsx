@@ -154,7 +154,7 @@ function Account({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex flex-col gap-2">
       <Link href="/me" onClick={onNavigate} className="flex items-center gap-2.5 rounded-control px-2 py-1.5 hover:bg-raised">
-        <Avatar name={name} size={32} />
+        <Avatar name={name} size={32} src={user.avatarUrl} />
         <span className="min-w-0 leading-tight">
           <span className="block truncate text-sm font-medium text-ink">{name}</span>
           <span className="block text-[12px] text-muted">{ROLE_LABEL[user.role]}</span>

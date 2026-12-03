@@ -1,10 +1,17 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import { randomUUID } from "crypto";
+import { createHash, randomBytes, randomUUID } from "crypto";
 import { Role } from "@prisma/client";
 import prisma from "../prisma";
 import { jwtSecret } from "../middlewares/auth";
 import { RegisterInput } from "../validations/auth.validation";
+import { MailService, clientUrl } from "./mail/mail.service";
+import { AvatarService } from "./avatar/avatar.service";
+
+/** Şifre sıfırlama bağlantısının geçerlilik süresi (dakika) */
+export const RESET_TOKEN_MINUTES = 30;
+
+const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 
 function httpError(statusCode: number, message: string) {
   const error: any = new Error(message);
@@ -76,7 +83,10 @@ export class AuthService {
       select: PUBLIC_USER,
     });
 
-    return { token: this.generateToken(user), user };
+    // Dış servis: hoş geldin e-postası (gönderilemezse kayıt yine başarılı)
+    await MailService.welcome({ email: user.email, firstName: data.firstName, role: user.role });
+
+    return { token: this.generateToken(user), user: AvatarService.attach(user) };
   }
 
   static async login(email: string, password: string) {
@@ -86,7 +96,7 @@ export class AuthService {
       throw httpError(401, "E-posta ya da şifre hatalı.");
     }
     const publicUser = await prisma.user.findUnique({ where: { id: user.id }, select: PUBLIC_USER });
-    return { token: this.generateToken(user), user: publicUser! };
+    return { token: this.generateToken(user), user: AvatarService.attach(publicUser!) };
   }
 
   static async getCurrentUser(userId: string) {
@@ -100,7 +110,60 @@ export class AuthService {
       },
     });
     if (!user) throw httpError(404, "Kullanıcı bulunamadı.");
-    return user;
+    return AvatarService.attach(user, 160);
+  }
+
+  /**
+   * Şifre sıfırlama isteği. Hesap olsa da olmasa da aynı cevap döner (hangi e-postaların
+   * kayıtlı olduğu dışarıdan öğrenilemez). Hesap varsa:
+   *   1. önceki kullanılmamış istekler geçersiz sayılır,
+   *   2. 32 baytlık rastgele token üretilir, veritabanına yalnızca SHA-256 özeti yazılır,
+   *   3. bağlantı e-postayla gönderilir (MailService -> Mailtrap).
+   */
+  static async forgotPassword(email: string): Promise<void> {
+    const user = await prisma.user.findUnique({ where: { email }, include: { profile: true } });
+    if (!user) return;
+
+    await prisma.passwordReset.updateMany({
+      where: { userId: user.id, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+
+    const token = randomBytes(32).toString("hex");
+    await prisma.passwordReset.create({
+      data: {
+        userId: user.id,
+        tokenHash: sha256(token),
+        expiresAt: new Date(Date.now() + RESET_TOKEN_MINUTES * 60_000),
+      },
+    });
+
+    const firstName = user.profile?.firstName || user.name?.split(" ")[0] || "";
+    await MailService.passwordReset(
+      { email: user.email, firstName },
+      clientUrl(`/reset-password?token=${token}`),
+      RESET_TOKEN_MINUTES
+    );
+  }
+
+  /** Bağlantıdaki token ile yeni şifre: süresi dolmuş, kullanılmış ya da bilinmeyen token -> 400 */
+  static async resetPassword(token: string, password: string): Promise<void> {
+    const reset = await prisma.passwordReset.findUnique({
+      where: { tokenHash: sha256(token) },
+      include: { user: { include: { profile: true } } },
+    });
+    if (!reset || reset.usedAt || reset.expiresAt < new Date()) {
+      throw httpError(400, "Bu sıfırlama bağlantısı geçersiz ya da süresi dolmuş. Yeni bir bağlantı iste.");
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    await prisma.$transaction([
+      prisma.user.update({ where: { id: reset.userId }, data: { passwordHash } }),
+      prisma.passwordReset.update({ where: { id: reset.id }, data: { usedAt: new Date() } }),
+    ]);
+
+    const firstName = reset.user.profile?.firstName || reset.user.name?.split(" ")[0] || "";
+    await MailService.passwordChanged({ email: reset.user.email, firstName });
   }
 
   static async updateProfile(userId: string, data: Record<string, any>) {

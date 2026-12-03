@@ -7,6 +7,8 @@ const router = Router();
 // Herkese açık
 router.post("/register", AuthController.register);
 router.post("/login", AuthController.login);
+router.post("/forgot-password", AuthController.forgotPassword);
+router.post("/reset-password", AuthController.resetPassword);
 
 // Giriş gerekli (Authorization: Bearer <token>)
 router.post("/logout", authenticate, AuthController.logout);

@@ -9,6 +9,8 @@
  *   DELETE /api/admin/users/:id           -> kullanıcıyı sil      (kendini silemezsin)
  *   GET    /api/admin/verifications       -> doğrulama bekleyenler
  *   PATCH  /api/admin/verifications/:id   -> doğrula / reddet (eski uç nokta)
+ *   GET    /api/admin/mail/status         -> aktif e-posta sağlayıcısı (mailtrap / console)
+ *   POST   /api/admin/mail/test           -> { to? } test e-postası (varsayılan: giriş yapan yönetici)
  * ============================================================================
  */
 
@@ -16,7 +18,8 @@ import { Response, NextFunction } from "express";
 import { Role } from "@prisma/client";
 import { AdminService } from "../services/admin.service";
 import { AuthRequest } from "../middlewares/auth";
-import { changeRoleSchema } from "../validations/auth.validation";
+import { changeRoleSchema, mailTestSchema } from "../validations/auth.validation";
+import { MailService } from "../services/mail/mail.service";
 
 export class AdminController {
   static async getStatistics(req: AuthRequest, res: Response, next: NextFunction) {
@@ -32,6 +35,34 @@ export class AdminController {
       const role = Object.values(Role).includes(req.query.role as Role) ? (req.query.role as Role) : undefined;
       const users = await AdminService.listUsers(req.query.search ? String(req.query.search) : undefined, role);
       return res.status(200).json({ success: true, data: users });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  static async mailStatus(req: AuthRequest, res: Response) {
+    return res.status(200).json({ success: true, data: MailService.status() });
+  }
+
+  static async sendTestMail(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      const { to } = mailTestSchema.parse(req.body ?? {});
+      const recipient = to || req.user!.email;
+      try {
+        const result = await MailService.test(recipient, req.user!.email);
+        return res.status(200).json({
+          success: true,
+          message: `Test e-postası ${recipient} adresine gönderildi (${result.provider}).`,
+          data: result,
+        });
+      } catch (err: any) {
+        // Sağlayıcı hatası (yanlış Mailtrap şifresi vb.) 502: sorun bizde değil, dış serviste
+        return res.status(502).json({
+          success: false,
+          error: "mail provider error",
+          message: `E-posta sağlayıcısı hata verdi: ${err?.message ?? "bilinmeyen hata"}`,
+        });
+      }
     } catch (error) {
       return next(error);
     }

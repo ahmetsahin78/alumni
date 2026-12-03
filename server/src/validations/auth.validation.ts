@@ -35,6 +35,25 @@ export const registerSchema = z.object({
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 
+const passwordRule = z
+  .string()
+  .min(8, "Şifre en az 8 karakter olmalı.")
+  .regex(/[A-Za-zÇĞİÖŞÜçğıöşü]/, "Şifrede en az bir harf olmalı.")
+  .regex(/\d/, "Şifrede en az bir rakam olmalı.");
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().toLowerCase().email("Geçerli bir e-posta adresi gir."),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().min(32, "Sıfırlama bağlantısı geçersiz."),
+  password: passwordRule,
+});
+
+export const mailTestSchema = z.object({
+  to: z.string().trim().toLowerCase().email("Geçerli bir e-posta adresi gir.").optional(),
+});
+
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email("Geçerli bir e-posta adresi gir."),
   password: z.string().min(1, "Şifre zorunlu."),

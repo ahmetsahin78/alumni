@@ -14,6 +14,8 @@ router.patch("/users/:id/role", AdminController.updateUserRole);
 router.patch("/users/:id/verify", AdminController.verifyUser);
 router.delete("/users/:id", AdminController.deleteUser);
 router.get("/verifications", AdminController.getPendingUsers);
+router.get("/mail/status", AdminController.mailStatus);
+router.post("/mail/test", AdminController.sendTestMail);
 router.patch("/verifications/:id", AdminController.verifyUser);
 
 export default router;
