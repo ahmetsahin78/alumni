@@ -122,9 +122,14 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label htmlFor="password" className="label">
-              Şifre
-            </label>
+            <div className="flex items-baseline justify-between">
+              <label htmlFor="password" className="label">
+                Şifre
+              </label>
+              <Link href="/forgot-password" className="text-[13px] text-accent hover:underline">
+                Şifremi unuttum
+              </Link>
+            </div>
             <input
               id="password"
               type="password"

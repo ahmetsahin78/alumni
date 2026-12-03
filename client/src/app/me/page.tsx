@@ -22,6 +22,7 @@ interface Me {
   graduationYear: number | null;
   company: string | null;
   createdAt: string;
+  avatarUrl?: string | null;
   profile: {
     firstName: string;
     lastName: string;
@@ -119,7 +120,7 @@ function MePage() {
 
       <section className="card" aria-labelledby="me-title">
         <div className="flex flex-wrap items-center gap-4 p-6 max-sm:p-4">
-          <Avatar name={name} size={64} />
+          <Avatar name={name} size={64} src={me.avatarUrl} />
           <div className="min-w-[220px] flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 id="me-title" className="text-[22px] font-bold text-ink">

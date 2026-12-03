@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import RequireAuth from "@/components/RequireAuth";
 import AdminUsers from "@/components/AdminUsers";
+import AdminMailTest from "@/components/AdminMailTest";
 import Avatar from "@/components/Avatar";
 import { api } from "@/lib/api";
 
@@ -288,6 +289,7 @@ function AdminDashboard() {
         </section>
       </div>
       <AdminUsers onChange={fetchAdminData} />
+      <AdminMailTest />
     </div>
   );
 }

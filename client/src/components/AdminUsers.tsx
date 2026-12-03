@@ -22,6 +22,7 @@ interface AdminUserRow {
   department: string | null;
   graduationYear: number | null;
   createdAt: string;
+  avatarUrl?: string | null;
   _count: { jobPostings: number; applications: number };
 }
 
@@ -153,7 +154,7 @@ export default function AdminUsers({ onChange }: { onChange?: () => void }) {
                     <tr key={u.id}>
                       <td className="h-16">
                         <div className="flex items-center gap-3">
-                          <Avatar name={name} size={32} />
+                          <Avatar name={name} size={32} src={u.avatarUrl} />
                           <div className="min-w-0">
                             <span className="font-semibold text-ink">
                               {name}

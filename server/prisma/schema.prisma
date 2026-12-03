@@ -89,6 +89,7 @@ model User {
   eventsOrganized     Event[]             @relation("OrganizedEvents")
   eventRSVPs          EventRSVP[]
   announcements       Announcement[]
+  passwordResets      PasswordReset[]
 
   @@index([graduationYear])
   @@index([department])
@@ -307,4 +308,20 @@ model Alumnus {
   @@index([graduationYear])
   @@index([department])
   @@map("alumni_records")
+}
+
+/// Şifre sıfırlama istekleri. Token düz hâliyle saklanmaz, yalnızca SHA-256 özeti tutulur.
+/// Kural: 30 dakika geçerli, tek kullanımlık; kullanıcı silinince silinir.
+model PasswordReset {
+  id        Int       @id @default(autoincrement())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_resets")
 }

@@ -36,6 +36,34 @@ Proje **MVC (Model-View-Controller)** desenine göre katmanlanmıştır. Hafta 0
 
 ### 📐 Katmanlı Mimari Şeması
 
+Her istek aynı katmanlardan geçer. Her katman yalnızca bir altındakini bilir:
+
+```plaintext
+ İstemci (Next.js / tarayıcı / Postman)
+     │  HTTP
+     ▼
+ Middleware      logger → express.json → authenticate → authorize → validate        (src/middlewares)
+     │
+     ▼
+ Route           URL + metot → controller fonksiyonu                                  (src/routes)
+     │
+     ▼
+ Controller      isteği okur, cevabı yazar (status kodu, JSON / HTML); iş kuralı yok   (src/controllers)
+     │
+     ▼
+ Service         iş kuralları: kayıt, şifre sıfırlama, rol değişimi, e-posta şablonu   (src/services)
+     │                     │
+     ▼                     ▼
+ Model / Prisma     Provider (dış servis adaptörü)                                     (src/models, src/services/*/providers)
+     │                     │
+     ▼                     ▼
+ PostgreSQL         Mailtrap (SMTP) · Gravatar (HTTPS) · Console (geliştirme)
+```
+
+Tahtadaki örnek: **Controller → Service → Provider**. `AuthController.forgotPassword` → `AuthService.forgotPassword` (token üret, veritabanına özetini yaz) → `MailService.passwordReset` (şablon) → `MailtrapProvider.send` (SMTP). Controller hangi e-posta servisinin kullanıldığını bilmez; Mailtrap'i başka bir servisle değiştirmek için yalnızca yeni bir provider yazılır.
+
+Sayfa (MVC) tarafındaki rota haritası:
+
 ```
 [İstemci / Tarayıcı]
        │
@@ -74,6 +102,56 @@ Proje **MVC (Model-View-Controller)** desenine göre katmanlanmıştır. Hafta 0
    - İstek URL'lerini ve HTTP metotlarını (GET, POST, PUT, PATCH, DELETE) ilgili Controller fonksiyonlarına eşler.
    - `user.routes.ts` & `announcement.routes.ts` (View rotaları).
    - `apiUser.routes.ts` & `apiAnnouncement.routes.ts` (JSON API rotaları).
+   - `auth.routes.ts` & `admin.routes.ts` (giriş, kayıt, şifre sıfırlama, yönetim).
+
+5. **Middleware Katmanı (`server/src/middlewares/`)**: Controller'dan önce çalışan ortak işler: `logger`, `authenticate` / `authorize` / `selfOrAdmin`, `validateJobPosting`, `notFound` (404), `errorHandler` (5xx + `logs/error.log`).
+
+6. **Service Katmanı (`server/src/services/`)**: İş kuralları. Controller'lar ince kalır; kural burada yazılır ve test edilir.
+   - `auth.service.ts`: kayıt, giriş, profil, şifre sıfırlama (token üretimi, süre, tek kullanım).
+   - `admin.service.ts`: istatistik, kullanıcı listesi, rol değiştirme (son yönetici kuralı), silme.
+   - `mail/mail.service.ts`: hangi e-postanın, hangi şablonla, kime gideceği; sağlayıcı seçimi.
+   - `avatar/avatar.service.ts`: kullanıcının profil fotoğrafı adresi.
+
+7. **Provider Katmanı (`server/src/services/*/providers`)**: Dış servislerle konuşan adaptörler. Hepsi aynı arayüzü uygular (`MailProvider`, `AvatarProvider`), böylece servis kodu değişmeden sağlayıcı değiştirilebilir.
+
+---
+
+## 📮 Dış Servisler (Outside Services)
+
+| Servis | Ne için? | Katmanlar | Ayar (`server/.env`) |
+| :--- | :--- | :--- | :--- |
+| **Mailtrap** (Email Testing) | Hoş geldin e-postası, şifre sıfırlama bağlantısı, "şifren değişti" bildirimi, yönetim panelinden test e-postası | `AuthController` / `AdminController` → `MailService` → `MailtrapProvider` (nodemailer SMTP) | `MAILTRAP_USER`, `MAILTRAP_PASS` (+ `MAILTRAP_HOST`, `MAILTRAP_PORT`, `MAIL_FROM`, `CLIENT_URL`) |
+| **Console** (yedek) | Mailtrap ayarlı değilken ve testlerde e-postayı terminale yazar, bellekte son 50 mesajı tutar | `MailService` → `ConsoleProvider` | `MAIL_PROVIDER=console` ya da Mailtrap bilgileri boş |
+| **Gravatar** | Profil fotoğrafı: e-postanın MD5 özetinden resim adresi. Hesap ya da API anahtarı gerekmez; Gravatar'ı olmayan kişide baş harfli rozet görünür | `AuthService` / `AdminService` → `AvatarService` → `GravatarProvider` | `AVATAR_PROVIDER=gravatar` (kapatmak için `none`) |
+
+### E-posta akışları
+
+| Ne zaman? | E-posta | Uç nokta |
+| :--- | :--- | :--- |
+| Kayıt olunca | "AlumniTrack'e hoş geldin" + profil bağlantısı (mezunlara doğrulama notu) | `POST /api/auth/register` |
+| Şifremi unuttum | "Şifreni sıfırla" + 30 dakika geçerli, tek kullanımlık bağlantı (`/reset-password?token=…`) | `POST /api/auth/forgot-password` |
+| Şifre değişince | "Şifren değişti" uyarısı | `POST /api/auth/reset-password` |
+| Yönetim paneli | "Test e-postası" (alıcı seçilebilir) | `POST /api/admin/mail/test` (yalnızca ADMIN) |
+
+Kurallar:
+- `forgot-password` hesap olsa da olmasa da **aynı cevabı** verir (kayıtlı e-postalar dışarıdan öğrenilemez).
+- Sıfırlama token'ı 32 rastgele bayttır; veritabanına (`password_resets`) yalnızca **SHA-256 özeti** yazılır. Süresi dolmuş, kullanılmış ya da bilinmeyen token → `400`.
+- E-posta gönderilemezse kayıt ve şifre işlemi yine başarılı olur, hata terminale yazılır. Yalnızca paneldeki test, sağlayıcı hatasını `502` ile gösterir.
+
+### Mailtrap kurulumu (adım adım)
+
+1. [mailtrap.io](https://mailtrap.io) adresinde ücretsiz hesap aç.
+2. **Email Testing → Inboxes → My Inbox → SMTP Settings** sekmesine gir, *Integrations* listesinden **Nodemailer** seç.
+3. Görünen `user` ve `pass` değerlerini `server/.env` dosyasına yaz:
+   ```bash
+   MAILTRAP_USER=xxxxxxxxxxxxxx
+   MAILTRAP_PASS=xxxxxxxxxxxxxx
+   ```
+4. Sunucuyu yeniden başlat (`npm run dev`).
+5. Yönetici olarak giriş yap → **Yönetim paneli → E-posta testi** → *Test e-postası gönder*. Rozet "Mailtrap bağlı" olmalı ve e-posta Mailtrap gelen kutusuna düşmeli.
+6. `/register` ile hesap aç ve `/forgot-password` ile sıfırlama iste: iki e-posta da Mailtrap'te görünür.
+
+> Mailtrap'in test gelen kutusu e-postaları gerçek alıcıya **göndermez**; bu yüzden geliştirmede güvenlidir. `.env` dosyası `.gitignore` içindedir, şifreler repoya girmez.
 
 ---
 
@@ -277,6 +355,9 @@ Client                                         Server
 | **POST** | `/api/auth/logout` | 🔒 giriş | Token'ı iptal eder |
 | **GET** | `/api/auth/me` | 🔒 giriş | Giriş yapan kullanıcı (ilan ve başvuru sayılarıyla) |
 | **PATCH** | `/api/auth/me` | 🔒 giriş | Kendi profilini düzenler |
+| **POST** | `/api/auth/forgot-password` | herkes | `{ email }` → sıfırlama bağlantısı e-postayla gider (hesap yoksa da aynı `200` cevabı) |
+| **POST** | `/api/auth/reset-password` | herkes | `{ token, password }` → `200` şifre değişti, `400` bağlantı geçersiz / süresi dolmuş / kullanılmış |
+| **GET** / **POST** | `/api/admin/mail/status`, `/api/admin/mail/test` | 🔒 ADMIN | Aktif e-posta sağlayıcısı, test e-postası (`{ to? }`) |
 | **GET** | `/api/admin/users?search=&role=` | 🔒 ADMIN | Kullanıcı listesi |
 | **PATCH** | `/api/admin/users/:id/role` | 🔒 ADMIN | `{ role }` → rol ver / al (`409` son yönetici) |
 | **PATCH** | `/api/admin/users/:id/verify` | 🔒 ADMIN | `{ isVerified }` → doğrula / kaldır |

@@ -9,6 +9,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { errorHandler } from "./middlewares/errorHandler";
+import { consoleMail } from "./services/mail/mail.service";
 
 async function runCourseAssignmentTests() {
   console.log("\n============================================================");
@@ -313,6 +314,58 @@ async function runCourseAssignmentTests() {
       const adminMe: any = await (await fetch(`${baseUrl}/api/auth/me`, authed(adminToken, undefined, "GET"))).json();
       const selfDelete = await fetch(`${baseUrl}/api/admin/users/${adminMe.data?.id}`, authed(adminToken, undefined, "DELETE"));
       assert(selfDelete.status === 409, "Admin cannot delete own account from the panel (409)");
+
+      // ------------------------------------------------------------------
+      // 3.M Mail (Controller -> MailService -> Provider; testlerde ConsoleProvider)
+      // ------------------------------------------------------------------
+      console.log("\n--- 3.M Mail Tests (welcome, reset password, admin test) ---");
+      const welcome = consoleMail.outbox.find((m) => m.to === applicantEmail && m.category === "welcome");
+      assert(Boolean(welcome), "Register sends a welcome e-mail");
+      assert(Boolean(welcome?.html.includes("/me")), "Welcome e-mail links to the profile page");
+
+      const forgotKnown = await fetch(`${baseUrl}/api/auth/forgot-password`, json({ email: applicantEmail }));
+      const forgotUnknown = await fetch(`${baseUrl}/api/auth/forgot-password`, json({ email: "kimse.yok@ogr.iu.edu.tr" }));
+      const knownBody: any = await forgotKnown.json();
+      const unknownBody: any = await forgotUnknown.json();
+      assert(
+        forgotKnown.status === 200 && forgotUnknown.status === 200 && knownBody.message === unknownBody.message,
+        "forgot-password answers the same for known and unknown e-mails"
+      );
+      const resetMail = consoleMail.outbox.find((m) => m.to === applicantEmail && m.category === "password-reset");
+      const resetToken = resetMail?.text.match(/token=([a-f0-9]{64})/)?.[1] ?? "";
+      assert(resetToken.length === 64, "Reset e-mail contains a one-time link with a 64-char token");
+      const stored = await prisma.passwordReset.findFirst({ where: { user: { email: applicantEmail } }, orderBy: { id: "desc" } });
+      assert(Boolean(stored) && stored!.tokenHash !== resetToken, "Only the token hash is stored in password_resets");
+
+      const weakReset = await fetch(`${baseUrl}/api/auth/reset-password`, json({ token: resetToken, password: "kisa" }));
+      assert(weakReset.status === 400, "Reset with a weak password returns 400");
+      const okReset = await fetch(`${baseUrl}/api/auth/reset-password`, json({ token: resetToken, password: "YeniSifre2026" }));
+      assert(okReset.status === 200, "Reset with a valid token returns 200");
+      const reuse = await fetch(`${baseUrl}/api/auth/reset-password`, json({ token: resetToken, password: "BaskaSifre2026" }));
+      assert(reuse.status === 400, "A reset link works only once (400 on reuse)");
+      const oldPw = await fetch(`${baseUrl}/api/auth/login`, json({ email: applicantEmail, password: "Sifre1234" }));
+      const newPw = await fetch(`${baseUrl}/api/auth/login`, json({ email: applicantEmail, password: "YeniSifre2026" }));
+      assert(oldPw.status === 401 && newPw.status === 200, "After reset the old password fails and the new one works");
+      assert(
+        consoleMail.outbox.some((m) => m.to === applicantEmail && m.category === "password-changed"),
+        "A 'password changed' notice is e-mailed"
+      );
+
+      const mailStatus: any = await (await fetch(`${baseUrl}/api/admin/mail/status`, authed(adminToken, undefined, "GET"))).json();
+      assert(mailStatus.data?.provider === "console", "GET /api/admin/mail/status reports the active provider");
+      const mailTest = await fetch(`${baseUrl}/api/admin/mail/test`, authed(adminToken, { to: "test@ogr.iu.edu.tr" }));
+      assert(mailTest.status === 200, "ADMIN can send a test e-mail (POST /api/admin/mail/test)");
+      assert(consoleMail.outbox[0]?.to === "test@ogr.iu.edu.tr" && consoleMail.outbox[0]?.category === "test", "Test e-mail reaches the provider");
+      const newLogin: any = await (await fetch(`${baseUrl}/api/auth/login`, json({ email: applicantEmail, password: "YeniSifre2026" }))).json();
+      const studentMail = await fetch(`${baseUrl}/api/admin/mail/test`, authed(newLogin.data?.token ?? "", {}));
+      assert(studentMail.status === 403, "Non-admin cannot send a test e-mail (403)");
+
+      // İkinci dış servis: Gravatar
+      const meAvatar: any = await (await fetch(`${baseUrl}/api/auth/me`, authed(adminToken, undefined, "GET"))).json();
+      assert(
+        /^https:\/\/www\.gravatar\.com\/avatar\/[a-f0-9]{32}\?/.test(meAvatar.data?.avatarUrl ?? ""),
+        "GET /api/auth/me includes a Gravatar avatarUrl (AvatarService -> GravatarProvider)"
+      );
     }
 
     // 3.6 DELETE /api/users/:id

@@ -7,12 +7,20 @@
  *   POST  /api/auth/logout    -> 200                   (token iptal edilir, tekrar kullanılırsa 401)
  *   GET   /api/auth/me        -> 200 kullanıcı          (401 giriş yok)
  *   PATCH /api/auth/me        -> 200 güncel kullanıcı   (kendi profilini düzenler)
+ *   POST  /api/auth/forgot-password -> 200 (hesap olsun olmasın aynı cevap; varsa e-posta gider)
+ *   POST  /api/auth/reset-password  -> 200 şifre değişti  (400 bağlantı geçersiz / süresi dolmuş)
  * ============================================================================
  */
 
 import { Request, Response, NextFunction } from "express";
 import { AuthService } from "../services/auth.service";
-import { registerSchema, loginSchema, updateProfileSchema } from "../validations/auth.validation";
+import {
+  registerSchema,
+  loginSchema,
+  updateProfileSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+} from "../validations/auth.validation";
 import { AuthRequest, revokeToken } from "../middlewares/auth";
 
 export class AuthController {
@@ -46,6 +54,29 @@ export class AuthController {
   static async logout(req: AuthRequest, res: Response) {
     revokeToken(req.token?.jti, req.token?.exp);
     return res.status(200).json({ success: true, message: "Çıkış yapıldı." });
+  }
+
+  static async forgotPassword(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { email } = forgotPasswordSchema.parse(req.body);
+      await AuthService.forgotPassword(email);
+      return res.status(200).json({
+        success: true,
+        message: "Bu e-posta ile kayıtlı bir hesap varsa şifre sıfırlama bağlantısı gönderildi.",
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  static async resetPassword(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { token, password } = resetPasswordSchema.parse(req.body);
+      await AuthService.resetPassword(token, password);
+      return res.status(200).json({ success: true, message: "Şifren değişti. Yeni şifrenle giriş yapabilirsin." });
+    } catch (error) {
+      return next(error);
+    }
   }
 
   static async getMe(req: AuthRequest, res: Response, next: NextFunction) {
