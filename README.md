@@ -137,6 +137,8 @@ Kurallar:
 - `forgot-password` hesap olsa da olmasa da **aynı cevabı** verir (kayıtlı e-postalar dışarıdan öğrenilemez).
 - Sıfırlama token'ı 32 rastgele bayttır; veritabanına (`password_resets`) yalnızca **SHA-256 özeti** yazılır. Süresi dolmuş, kullanılmış ya da bilinmeyen token → `400`.
 - E-posta gönderilemezse kayıt ve şifre işlemi yine başarılı olur, hata terminale yazılır. Yalnızca paneldeki test, sağlayıcı hatasını `502` ile gösterir.
+- Hesap e-postaları **arka planda** gönderilir: kullanıcı beklemez ve `forgot-password` cevabının süresi hesabın var olup olmadığını ele vermez.
+- Mailtrap ücretsiz planı arka arkaya gelen e-postaları `550 Too many emails per second` ile reddeder. `MailtrapProvider` e-postaları bir **sıraya** alır, birer birer gönderir ve reddedileni 5 / 10 / 20 saniye sonra yeniden dener.
 
 ### Mailtrap kurulumu (adım adım)
 
