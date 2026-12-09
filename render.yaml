@@ -1,0 +1,51 @@
+# Render Blueprint: docker-compose.yml'deki api + client servislerinin Render karşılığı.
+# Veritabanı Render'da değil, Neon (ücretsiz PostgreSQL) üzerinde; Render'ın ücretsiz DB'si 30 günde siliniyor.
+# Kurulum adımları: README.md -> "🚀 Deploy (Render)".
+
+services:
+  # Backend: Express + Prisma
+  - type: web
+    name: alumni-tracking-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: server
+    # Ücretsiz planda pre-deploy komutu yok; migration'lar build sırasında uygulanır.
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build && npx prisma migrate deploy
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL # Neon bağlantı adresi (pooling kapalı), panelden girilir
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: CLIENT_URL # şifre sıfırlama bağlantıları bu adrese gider
+        value: https://alumni-tracking-client.onrender.com
+      - key: MAILTRAP_USER
+        sync: false
+      - key: MAILTRAP_PASS
+        sync: false
+      - key: MAIL_FROM
+        value: AlumniTrack <no-reply@alumnitrack.test>
+
+  # Frontend: Next.js
+  - type: web
+    name: alumni-tracking-client
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: client
+    buildCommand: npm ci && npm run build
+    startCommand: npx next start -p $PORT
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Build anında koda gömülür; API servisinin adresi farklı çıkarsa burayı güncelleyip yeniden deploy et.
+      - key: NEXT_PUBLIC_API_URL
+        value: https://alumni-tracking-api.onrender.com/api

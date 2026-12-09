@@ -515,6 +515,55 @@ npm run dev      # http://localhost:3000
 
 ---
 
+## 🚀 Deploy (Render, ücretsiz yol)
+
+İki ücretsiz servis kullanılır. **Render.com** uygulamayı çalıştırır, **Neon** veritabanını tutar.
+
+- Proje PostgreSQL kullandığı için veritabanı olarak Postgres sunan Neon seçildi. Tahtadaki MySQL → TiDB Cloud yolu, MySQL projeleri için.
+- Render'ın kendi ücretsiz veritabanı 30 gün sonra siliniyor. Bu yüzden veritabanı Render'da değil.
+
+Yerelde servisleri `docker-compose.yml` tanımlıyor. Render'da bu işi kökteki [`render.yaml`](render.yaml) yapıyor (Blueprint):
+
+| docker-compose.yml | render.yaml | Adres |
+| :--- | :--- | :--- |
+| `postgres` | (yok, Neon kullanılıyor) | Neon bağlantı adresi |
+| `server` | `alumni-tracking-api` | `https://alumni-tracking-api.onrender.com` |
+| `client` | `alumni-tracking-client` | `https://alumni-tracking-client.onrender.com` |
+
+**Kurulum (bir kez yapılır):**
+
+1. **Neon'da veritabanı aç.**
+   - [neon.tech](https://neon.tech)'e GitHub hesabınla gir ve yeni bir proje oluştur (bölge: Frankfurt).
+   - *Connect* ekranında **Connection pooling** seçeneğini kapat.
+   - Görünen `postgresql://...?sslmode=require` adresini kopyala. Bu adres `DATABASE_URL` olacak.
+2. **Tabloları ve demo verileri yükle.** Kendi bilgisayarında, `server/` klasöründe çalıştır:
+   ```bash
+   DATABASE_URL="<neon adresi>" npx prisma migrate deploy
+   DATABASE_URL="<neon adresi>" npm run prisma:seed
+   ```
+   Dikkat: Seed komutu veritabanındaki tüm verileri silip demo verileri yeniden yükler. Sadece ilk kurulumda çalıştır.
+3. **Render'da Blueprint oluştur.**
+   - [render.com](https://render.com)'a GitHub hesabınla gir.
+   - **New → Blueprint** menüsünden bu repoyu seç. Render `render.yaml` dosyasını okur ve iki servisi listeler.
+   - Panelden girilmesi gereken değerleri doldur: `DATABASE_URL` (1. adımdaki adres), `MAILTRAP_USER` ve `MAILTRAP_PASS` (`server/.env`'deki değerler).
+   - `JWT_SECRET` değerini Render kendisi rastgele üretir.
+4. **Deploy'u başlat.** **Apply** dedikten sonra Render iki servisi kurar.
+   - API build'i sırasında `prisma migrate deploy` da çalışır. Yeni migration'lar her deploy'da otomatik uygulanır.
+5. **Kontrol et.**
+   - `https://alumni-tracking-api.onrender.com/api/health` adresi `200` dönmeli.
+   - Site `https://alumni-tracking-client.onrender.com` adresinde açılır. Demo hesaplar yerel kurulumla aynıdır.
+
+Sonrası otomatik: `main`'e yapılan her push iki servisi de yeniden deploy eder.
+
+**Bilinmesi gerekenler:**
+- **Uyku modu:** Ücretsiz servisler 15 dakika istek gelmezse uyur. İlk istek 30–60 saniye sürebilir.
+- **Servis adı:** Render'da servis adı başkası tarafından alınmışsa adresler farklı çıkar. O durumda şunları güncelleyip yeniden deploy et:
+  - client servisinde `NEXT_PUBLIC_API_URL`
+  - api servisinde `CLIENT_URL`
+- **Loglar:** `logs/error.log` Render'da kalıcı değil, her deploy'da silinir. Hatalara Render panelindeki **Logs** sekmesinden bakılır.
+
+---
+
 ## 🔐 Ortam Değişkenleri (Environment Variables)
 
 - **`JWT_SECRET`**, **`JWT_EXPIRES_IN`** (`server/.env`): token imzalama anahtarı ve süresi (varsayılan `7d`). Gerçek ortamda uzun, rastgele bir `JWT_SECRET` kullanın.
