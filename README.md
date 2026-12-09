@@ -2,6 +2,9 @@
 
 A modern, comprehensive web platform designed for universities (such as Istanbul University) and educational academies to maintain strong, lifelong connections with their graduates. This system centralizes career tracking, mentorship programs, job postings, and detailed institutional statistics under one roof.
 
+> 🌍 **Canlı:** [alumni-tracking-client.onrender.com](https://alumni-tracking-client.onrender.com) · API: [alumni-tracking-api.onrender.com/api/health](https://alumni-tracking-api.onrender.com/api/health) · Swagger: [/api/swagger](https://alumni-tracking-api.onrender.com/api/swagger)
+> (Render ücretsiz plan: 15 dk boşta kalınca uyur, ilk açılış ~1 dk sürebilir. Kurulum: [Deploy (Render)](#-deploy-render-ücretsiz-yol))
+
 > 📊 **Veritabanı ve Veri Tasarımı Dokümantasyonu:**
 > Tüm veritabanı tabloları, ER diyagramı, PK/FK kısıtlamaları ve alan spesifikasyonları için ➡️ [ddd.md (Data Design Documentation)](./ddd.md) dosyasına bakınız.
 
