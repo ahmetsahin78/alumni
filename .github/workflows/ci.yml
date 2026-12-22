@@ -1,5 +1,7 @@
-name: CI/CD Pipeline
+name: CI
 
+# Her push'ta: testler + Docker imajı + /api/health. Yeşil olmadan Render deploy etmez
+# (render.yaml -> autoDeployTrigger: checksPass).
 on:
   push:
     branches: [main, master, develop]
@@ -8,50 +10,83 @@ on:
 
 jobs:
   server-ci:
-    name: Backend Lint & Build
+    name: Backend tests, image and health
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: ./server
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: alumni_db
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: "npm"
           cache-dependency-path: server/package-lock.json
 
-      - name: Install dependencies
-        run: npm ci
+      # Test değerleri şablondan gelir; gerçek şifre yok, e-postalar terminale yazılır
+      - name: Prepare .env
+        run: cp .env.example .env
 
-      - name: Generate Prisma Client
-        run: npx prisma generate
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run build
 
-      - name: Type check & Build
-        run: npm run build
+      - name: Migrate and seed
+        run: npx prisma migrate deploy && npm run prisma:seed
+
+      - name: Tests
+        run: npm test
+        env:
+          NODE_ENV: test
+
+      - name: Build Docker image
+        run: docker build -t alumni-server .
+
+      - name: Run image, wait for /api/health
+        run: |
+          docker run -d --name api --network host \
+            -e PORT=8080 -e NODE_ENV=production -e JWT_SECRET=ci-only -e MAIL_PROVIDER=console \
+            -e DATABASE_URL=postgresql://postgres:postgres@localhost:5432/alumni_db \
+            alumni-server
+          for i in $(seq 30); do
+            curl -fs http://localhost:8080/api/health && exit 0
+            sleep 2
+          done
+          docker logs api
+          exit 1
 
   client-ci:
-    name: Frontend Lint & Build
+    name: Frontend type check and build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: ./client
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: "npm"
           cache-dependency-path: client/package-lock.json
 
-      - name: Install dependencies
-        run: npm ci
+      - run: npm ci
 
       - name: Type check
         run: npx tsc --noEmit

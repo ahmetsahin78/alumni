@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Mark from "@/components/Mark";
 import AuthAside from "@/components/AuthAside";
 import { api } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
+import ResendVerification from "@/components/ResendVerification";
 
 type FieldErrors = Record<string, string>;
 
@@ -32,8 +31,6 @@ function describedBy(...ids: (string | false | undefined)[]) {
 }
 
 export default function RegisterPage() {
-  const router = useRouter();
-  const { signIn } = useAuth();
   const [role, setRole] = useState<"ALUMNI" | "STUDENT">("ALUMNI");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -71,11 +68,7 @@ export default function RegisterPage() {
         acceptTerms,
       });
 
-      if (res.data?.data?.token) {
-        signIn(res.data.data.token, res.data.data.user);
-        setNotice(res.data.message || "Hesabın oluşturuldu.");
-        router.push("/me?welcome=1");
-      }
+      setNotice(res.data.message);
     } catch (err: any) {
       const data = err.response?.data;
       if (data?.fields && typeof data.fields === "object") setFieldErrors(data.fields);
@@ -115,12 +108,18 @@ export default function RegisterPage() {
           </div>
         )}
         {notice && (
-          <div role="status" className="alert alert-success mt-5">
-            {notice}
+          <div className="mt-5">
+            <div role="status" className="alert alert-success">
+              {notice}
+            </div>
+            <p className="mt-4 text-sm text-ink">
+              Bağlantı <strong>{email}</strong> adresine gönderildi ve 24 saat geçerli.
+            </p>
+            <ResendVerification email={email} />
           </div>
         )}
 
-        <form onSubmit={handleRegister} className="mt-5 space-y-4">
+        {!notice && <form onSubmit={handleRegister} className="mt-5 space-y-4">
           <fieldset>
             <legend className="label">Hesap türü</legend>
             <div className="grid grid-cols-2 gap-1 rounded-control border border-control bg-surface p-1">
@@ -354,7 +353,7 @@ export default function RegisterPage() {
           <button type="submit" disabled={loading} className="btn-primary w-full">
             {loading ? "Hesap oluşturuluyor…" : "Hesap oluştur"}
           </button>
-        </form>
+        </form>}
       </div>
 
       <p className="mt-5 text-center text-sm text-muted">

@@ -12,7 +12,8 @@ import { Router } from "express";
 import { ApiUserController } from "../controllers/ApiUserController";
 import { ApiJobController } from "../controllers/ApiJobController";
 import { validateJobPosting } from "../middlewares/validateJobPosting";
-import { authenticate, selfOrAdmin } from "../middlewares/auth";
+import { Role } from "@prisma/client";
+import { authenticate, authorize, selfOrAdmin } from "../middlewares/auth";
 
 const router = Router();
 
@@ -35,14 +36,14 @@ router.get("/:id/applications", authenticate, selfOrAdmin("id"), ApiJobControlle
 // GET /api/users/:id -> ID'ye göre tekil kullanıcı getir (ilanları "jobs" alanında)
 router.get("/:id", ApiUserController.getUserById);
 
-// PUT /api/users/:id -> Bütünsel güncelleme
-router.put("/:id", ApiUserController.updateUser);
+// PUT /api/users/:id -> Bütünsel güncelleme (hesabın sahibi ya da ADMIN)
+router.put("/:id", authenticate, selfOrAdmin("id"), ApiUserController.updateUser);
 
-// PATCH /api/users/:id -> Kısmi güncelleme
-router.patch("/:id", ApiUserController.patchUser);
+// PATCH /api/users/:id -> Kısmi güncelleme (hesabın sahibi ya da ADMIN)
+router.patch("/:id", authenticate, selfOrAdmin("id"), ApiUserController.patchUser);
 
-// DELETE /api/users/:id -> Kullanıcı sil
-router.delete("/:id", ApiUserController.deleteUser);
+// DELETE /api/users/:id -> Kullanıcı sil (yalnızca ADMIN)
+router.delete("/:id", authenticate, authorize([Role.ADMIN]), ApiUserController.deleteUser);
 
 export default router;
 

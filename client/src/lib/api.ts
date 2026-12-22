@@ -19,6 +19,21 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// Token 1 saat geçerli. Sayfa açıkken biterse girişe yönlendir (/auth/* cevaplarını auth.tsx yönetir).
+api.interceptors.response.use(undefined, (error) => {
+  if (
+    typeof window !== "undefined" &&
+    error.response?.status === 401 &&
+    !String(error.config?.url).startsWith("/auth/") &&
+    localStorage.getItem("alumni_token")
+  ) {
+    localStorage.removeItem("alumni_token");
+    localStorage.removeItem("alumni_user");
+    window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+  }
+  return Promise.reject(error);
+});
+
 // Mock Data for Seamless Demo / Frontend Preview when backend is starting
 export const MOCK_ALUMNI = [
   {

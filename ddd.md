@@ -27,6 +27,8 @@ erDiagram
     events ||--o{ event_rsvps : "has RSVPs (1:N)"
     users ||--o{ event_rsvps : "attends (1:N)"
     users ||--o{ announcements : "authored by (1:N)"
+    users ||--o{ password_resets : "requests (1:N)"
+    users ||--o{ email_verifications : "verifies (1:N)"
 
     users {
         string id PK "UUID / TEXT"
@@ -39,6 +41,7 @@ erDiagram
         string company "NULLABLE"
         boolean isVerified "DEFAULT false"
         string avatarUrl "NULLABLE"
+        datetime emailVerifiedAt "NULLABLE"
         datetime createdAt "DEFAULT now()"
         datetime updatedAt "NOT NULL"
     }
@@ -208,6 +211,7 @@ Sisteme giriş yapan, mezun profilini yöneten ve platformda etkileşimde buluna
 | `company` | `VARCHAR(255)` | `NULLABLE` | Mevcut çalıştığı şirket / kurum |
 | `isVerified` | `BOOLEAN` | `DEFAULT false` | Mezuniyet doğrulaması. Öğrenci kayıtta `true`, mezun kaydı yönetici onayına kadar `false`. |
 | `avatarUrl` | `VARCHAR(500)` | `NULLABLE` | Profil fotoğrafı URL adresi |
+| `emailVerifiedAt` | `TIMESTAMP` | `NULLABLE` | E-postanın doğrulandığı an. Boşsa giriş yapılamaz (`403`). `isVerified` ise mezuniyetin yönetici onayıdır. |
 | `createdAt` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | Kayıt tarihi |
 | `updatedAt` | `TIMESTAMP` | `NOT NULL` | Son güncelleme tarihi |
 
@@ -220,7 +224,7 @@ Sistemde **dört rol** vardır. Rol `users.role` kolonunda tutulur; her istekte 
 | `STUDENT` | İÜ öğrencisi | `/register` → "Öğrenciyim" | Kayıtta otomatik doğrulanır |
 | `ALUMNI` | İÜ mezunu | `/register` → "Mezunum" | Yönetici onaylayana kadar `isVerified = false` |
 | `FACULTY` | Akademisyen / kariyer merkezi | Sadece yönetici verir (panel → rol) | Rol verilince doğrulanır |
-| `ADMIN` | Sistem yöneticisi | Sadece yönetici verir; ilk yönetici seed ya da `npm run make-admin -- <e-posta>` | Rol verilince doğrulanır |
+| `ADMIN` | Sistem yöneticisi | Sadece yönetici verir; ilk yönetici seed, `ADMIN_EMAIL`/`ADMIN_PASSWORD` ya da `npm run make-admin -- <e-posta>` | Rol verilince doğrulanır |
 
 > Kendi kendine kayıtta yalnızca `STUDENT` ve `ALUMNI` seçilebilir. `{"role": "ADMIN"}` gönderen bir kayıt isteği `400 validation failed` ile reddedilir.
 
@@ -233,21 +237,25 @@ Sistemde **dört rol** vardır. Rol `users.role` kolonunda tutulur; her istekte 
 | Kendi profilini görmek ve düzenlemek (`/me`, `PATCH /api/auth/me`) | — | ✓ | ✓ | ✓ | ✓ |
 | İlana başvurmak (`POST /api/jobs/:id/applications`) | — | ✓ | ✓ | ✓ | ✓ |
 | Kendi başvurularını görmek (`GET /api/users/:id/applications`, yalnızca kendi `id`'si) | — | ✓ | ✓ | ✓ | ✓ |
+| `/api/users/:id` kaydını düzenlemek (yalnızca kendi `id`'si; rol buradan değişmez) | — | ✓ | ✓ | ✓ | ✓ |
+| Duyuru eklemek, düzenlemek, silmek (API ve HTML sayfaları) | — | — | — | ✓ | ✓ |
+| `/users` HTML sayfalarından kullanıcı eklemek, düzenlemek, silmek; `DELETE /api/users/:id` | — | — | — | — | ✓ |
 | Mentorluk sayfası | — | ✓ | ✓ | ✓ | ✓ |
 | İlan yayınlamak (`POST /api/users/:id/jobs`, yalnızca kendi `id`'si) | — | — | ✓ | ✓ | ✓ |
 | Başkası adına ilan / başvuru açmak | — | — | — | — | ✓ |
 | Yönetim paneli: kullanıcıları listelemek, rol vermek, doğrulamak, silmek (`/api/admin/*`) | — | — | — | — | ✓ |
 
-Hata kodları: token yok / geçersiz / çıkış yapılmış → **401**, rol yetmiyor ya da başkasının kaydı → **403**, son yöneticinin rolünü düşürmek ya da yöneticinin kendini silmesi → **409**.
+Hata kodları: token yok / geçersiz / çıkış yapılmış → **401**, rol yetmiyor, başkasının kaydı ya da e-posta doğrulanmamış → **403**, son yöneticinin rolünü düşürmek ya da yöneticinin kendini silmesi → **409**.
 
 #### Kurallar
 
 1. **Şifre:** en az 8 karakter, en az bir harf ve bir rakam; bcrypt ile hash'lenir.
 2. **E-posta:** benzersiz (`UNIQUE`), küçük harfe çevrilerek saklanır. Kayıtlı e-posta ile ikinci kayıt → **409**.
 3. **Giriş hatası:** "E-posta ya da şifre hatalı." — hangi alanın yanlış olduğu söylenmez.
-4. **Token:** JWT (HS256), 7 gün geçerli, içinde `id`, `email`, `role` ve benzersiz `jti`. Çıkışta (`POST /api/auth/logout`) `jti` iptal listesine alınır; aynı token tekrar kullanılırsa **401**.
-5. **Son yönetici korunur:** sistemde en az bir `ADMIN` kalmak zorundadır.
-6. **Silme:** kullanıcı silinince profili, ilanları, başvuruları ve diğer kayıtları `ON DELETE CASCADE` ile silinir (bkz. 7b Delete Rule).
+4. **Token:** JWT (HS256), 1 saat geçerli, içinde `id`, `email`, `role` ve benzersiz `jti`. Çıkışta (`POST /api/auth/logout`) `jti` iptal listesine alınır; aynı token tekrar kullanılırsa **401**.
+5. **E-posta doğrulama:** kayıttan sonra giriş için e-postadaki bağlantı gerekir. Şifre sıfırlama bağlantısını kullanmak da adresi doğrular.
+6. **Son yönetici korunur:** sistemde en az bir `ADMIN` kalmak zorundadır.
+7. **Silme:** kullanıcı silinince profili, ilanları, başvuruları ve diğer kayıtları `ON DELETE CASCADE` ile silinir (bkz. 7b Delete Rule).
 
 ---
 
@@ -264,6 +272,22 @@ Hata kodları: token yok / geçersiz / çıkış yapılmış → **401**, rol ye
 | `createdAt` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | İstek zamanı |
 
 **İlişki:** `users 1 — N password_resets`. Kullanıcı silinince istekleri de silinir.
+
+---
+
+### 1c. `email_verifications` (E-posta Doğrulama)
+`POST /api/auth/register` ve `POST /api/auth/resend-verification` oluşturur; e-postadaki bağlantı (`/verify-email?token=…`) bu kaydı kullanır.
+
+| Kolon | Tip | Kısıtlama | Açıklama |
+| :--- | :--- | :--- | :--- |
+| `id` | `INT` | `PRIMARY KEY, SERIAL` | Kayıt ID |
+| `userId` | `TEXT (UUID)` | `NOT NULL, FK -> users(id) ON DELETE CASCADE, INDEX` | E-postası doğrulanacak kullanıcı |
+| `tokenHash` | `TEXT` | `NOT NULL, UNIQUE` | Token'ın SHA-256 özeti |
+| `expiresAt` | `TIMESTAMP` | `NOT NULL` | Oluşturulduktan 24 saat sonra |
+| `usedAt` | `TIMESTAMP` | `NULLABLE` | Kullanıldığı an; yeni bağlantı istenince eskiler de kapanır |
+| `createdAt` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | Gönderim zamanı |
+
+**İlişki:** `users 1 — N email_verifications`. Kullanıcı silinince kayıtları da silinir.
 
 ---
 

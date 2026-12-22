@@ -16,6 +16,7 @@ import prisma from "../prisma";
 import { JobPostingModel } from "../models/JobPosting.model";
 import { ApplicationModel, DuplicateApplicationError } from "../models/Application.model";
 import { AuthRequest } from "../middlewares/auth";
+import { NotifyService } from "../services/notify/notify.service";
 
 /** "12" -> 12, "abc" / "0" / "1.5" -> null */
 function parseJobId(raw: string): number | null {
@@ -40,6 +41,7 @@ export class ApiJobController {
 
       // Body doğrulaması route seviyesinde validateJobPosting middleware'inde yapılır.
       const job = await JobPostingModel.createForAuthor(userId, req.body);
+      void NotifyService.newJob(job); // beklenmez: Telegram çökse de ilan kaydedildi
       res.status(201).json(job);
     } catch (err) {
       next(err);

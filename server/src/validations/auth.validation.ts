@@ -50,6 +50,10 @@ export const resetPasswordSchema = z.object({
   password: passwordRule,
 });
 
+export const verifyEmailSchema = z.object({
+  token: z.string().trim().min(32, "Doğrulama bağlantısı geçersiz."),
+});
+
 export const mailTestSchema = z.object({
   to: z.string().trim().toLowerCase().email("Geçerli bir e-posta adresi gir.").optional(),
 });

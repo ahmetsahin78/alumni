@@ -7,7 +7,9 @@ Bu doküman, projedeki **her sayfanın** nasıl görüneceğini belirleyen kural
 | Kod tabanı | Sayfalar | Stil dosyası |
 | :--- | :--- | :--- |
 | `server/` (Express, sunucu taraflı HTML) | `/users`, `/users/:id`, `/users/new`, `/users/:id/edit`, `/announcements` ve alt sayfaları, `/` karşılama (`public/index.html`), `/about`, `/404` | `server/public/css/app.css` (tek dosya, tüm sayfalar `<link>` ile yükler) |
-| `client/` (Next.js 14 + Tailwind) | `/`, `/alumni`, `/alumni/[id]`, `/mentorship`, `/jobs`, `/events`, `/admin`, `/login`, `/register` | `client/tailwind.config.ts` (token'lar) + `client/src/styles/globals.css` (bileşen sınıfları) |
+| `client/` (Next.js 14 + Tailwind) | `/`, `/alumni`, `/alumni/[id]`, `/mentorship`, `/jobs`, `/events`, `/admin`, `/login`, `/register`, `/verify-email` | `client/tailwind.config.ts` (token'lar) + `client/src/styles/globals.css` (bileşen sınıfları) |
+
+İncelenen örnekler ve önce/sonra: [docs/design/references.md](./docs/design/references.md)
 
 ---
 

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Mark from "@/components/Mark";
 import AuthAside from "@/components/AuthAside";
+import ResendVerification from "@/components/ResendVerification";
 import { api } from "@/lib/api";
 import { homeFor, useAuth } from "@/lib/auth";
 
@@ -34,6 +35,7 @@ export default function LoginPage() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState("");
+  const [unverified, setUnverified] = useState(false);
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -46,6 +48,7 @@ export default function LoginPage() {
     setError("");
     setFieldErrors({});
     setSuccess("");
+    setUnverified(false);
     setLoading(true);
 
     try {
@@ -58,6 +61,7 @@ export default function LoginPage() {
       }
     } catch (err: any) {
       const data = err.response?.data;
+      setUnverified(err.response?.status === 403);
       if (data?.fields && typeof data.fields === "object") setFieldErrors(data.fields);
       setError(
         data?.fields
@@ -91,6 +95,7 @@ export default function LoginPage() {
             {error}
           </div>
         )}
+        {unverified && <ResendVerification email={email} />}
         {success && (
           <div role="status" className="alert alert-success mt-5">
             {success}

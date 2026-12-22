@@ -20,6 +20,8 @@ export class ConsoleProvider implements MailProvider {
     return true;
   }
 
+  async verify(): Promise<void> {}
+
   async send(message: MailMessage & { from: string }): Promise<MailResult> {
     const stored: StoredMail = { ...message, id: randomUUID(), sentAt: new Date().toISOString() };
     this.outbox.unshift(stored);

@@ -68,9 +68,6 @@ function MePage() {
 
   useEffect(() => {
     load().catch(() => setMessage({ type: "error", text: "Profil yüklenemedi. Sunucu çalışıyor mu?" }));
-    if (new URLSearchParams(window.location.search).get("welcome")) {
-      setMessage({ type: "success", text: "Hoş geldin! Hesabın oluşturuldu, profilini tamamlayabilirsin." });
-    }
   }, []);
 
   const save = async (e: React.FormEvent) => {

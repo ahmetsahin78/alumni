@@ -18,7 +18,7 @@ async function main() {
     console.error(`'${email}' ile kayıtlı hesap yok. Önce /register sayfasından kayıt ol.`);
     process.exit(1);
   }
-  await prisma.user.update({ where: { id: user.id }, data: { role: "ADMIN", isVerified: true } });
+  await prisma.user.update({ where: { id: user.id }, data: { role: "ADMIN", isVerified: true, emailVerifiedAt: user.emailVerifiedAt ?? new Date() } });
   console.log(`${user.name ?? email} artık ADMIN. Yönetim paneline girmek için çıkış yapıp tekrar giriş yap.`);
 }
 

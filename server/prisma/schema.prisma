@@ -75,6 +75,8 @@ model User {
   company        String?
   isVerified     Boolean  @default(false)
   avatarUrl      String?
+  /// Boşsa giriş yapılamaz (403); e-postadaki bağlantıyla dolar
+  emailVerifiedAt DateTime?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -90,6 +92,7 @@ model User {
   eventRSVPs          EventRSVP[]
   announcements       Announcement[]
   passwordResets      PasswordReset[]
+  emailVerifications  EmailVerification[]
 
   @@index([graduationYear])
   @@index([department])
@@ -324,4 +327,20 @@ model PasswordReset {
 
   @@index([userId])
   @@map("password_resets")
+}
+
+/// E-posta doğrulama bağlantıları. Yalnızca SHA-256 özeti tutulur.
+/// Kural: 24 saat geçerli, tek kullanımlık; yeni bağlantı eskisini geçersiz kılar.
+model EmailVerification {
+  id        Int       @id @default(autoincrement())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("email_verifications")
 }

@@ -12,6 +12,7 @@ import { Request, Response } from "express";
 import { userModel } from "../models/User.model";
 import { UserViews } from "../views/user.views";
 import { JobPostingModel } from "../models/JobPosting.model";
+import { AuthRequest } from "../middlewares/auth";
 
 export class UserController {
   /**
@@ -57,6 +58,11 @@ export class UserController {
         "Mezuniyet yılı 1900 ile 2035 arasında geçerli bir yıl olmalıdır."
       );
       res.status(400).send(html);
+      return;
+    }
+
+    if (await userModel.findByEmail(String(email))) {
+      res.status(409).send(UserViews.renderCreateForm(req.body, "Bu e-posta ile kayıtlı bir kullanıcı var."));
       return;
     }
 
@@ -145,10 +151,12 @@ export class UserController {
       return;
     }
 
+    // Yönetici kendi rolünü düşürüp paneli kilitleyemesin
+    const isSelf = (req as AuthRequest).user?.id === id;
     const updated = await userModel.replace(id, {
       name,
       email,
-      role: role || "Alumni",
+      role: isSelf ? "Admin" : role || "Alumni",
       graduationYear: Number(graduationYear),
       department,
       company: company || undefined,
@@ -167,6 +175,10 @@ export class UserController {
    */
   public static async delete(req: Request, res: Response): Promise<void> {
     const id = (req.params.id as string)?.trim();
+    if (id && (req as AuthRequest).user?.id === id) {
+      res.redirect(`/users?msg=${encodeURIComponent("Kendi hesabını silemezsin.")}`);
+      return;
+    }
     if (id) {
       const deleted = await userModel.delete(id);
       const msg = deleted

@@ -95,7 +95,7 @@
     (function () {
       function set(id, text) { var el = document.getElementById(id); if (el) el.textContent = text; }
       fetch("/api/health").then(function (r) { return r.json(); }).then(function (h) {
-        set("h-status", h.status === "healthy" ? "Sağlıklı" : String(h.status || "—"));
+        set("h-status", h.status === "ok" ? "Sağlıklı" : String(h.status || "—"));
         var up = h.uptime || {};
         var secs = typeof up.seconds === "number" ? up.seconds : (typeof h.uptime === "number" ? h.uptime : null);
         set("h-uptime", up.formatted || (secs !== null ? Math.floor(secs / 60) + " dk" : "—"));

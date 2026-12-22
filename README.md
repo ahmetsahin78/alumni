@@ -11,6 +11,7 @@ A modern, comprehensive web platform designed for universities (such as Istanbul
 > 🎨 **Tasarım ve Marka:**
 > - [brand.md](./brand.md) — isim, vaat ("Beyazıt'tan çıkan her yol burada kesişir."), slogan, ses ve üslup, kemer işareti, renk ve yazı özeti.
 > - [DESIGN.md](./DESIGN.md) — tasarım sistemi: renk token'ları (açık/koyu), DM Sans tipografi, kenar çubuğu kabuğu, bileşenler ve **her sayfanın** düzeni.
+> - [docs/design/references.md](./docs/design/references.md) — incelenen üç tasarım sistemi ve önce/sonra ekran görüntüleri.
 
 ---
 
@@ -60,7 +61,7 @@ Her istek aynı katmanlardan geçer. Her katman yalnızca bir altındakini bilir
  Model / Prisma     Provider (dış servis adaptörü)                                     (src/models, src/services/*/providers)
      │                     │
      ▼                     ▼
- PostgreSQL         Mailtrap (SMTP) · Gravatar (HTTPS) · Console (geliştirme)
+ PostgreSQL         Mailtrap (SMTP) · Telegram (HTTPS) · Gravatar (HTTPS) · Console (geliştirme)
 ```
 
 Tahtadaki örnek: **Controller → Service → Provider**. `AuthController.forgotPassword` → `AuthService.forgotPassword` (token üret, veritabanına özetini yaz) → `MailService.passwordReset` (şablon) → `MailtrapProvider.send` (SMTP). Controller hangi e-posta servisinin kullanıldığını bilmez; Mailtrap'i başka bir servisle değiştirmek için yalnızca yeni bir provider yazılır.
@@ -125,22 +126,26 @@ Sayfa (MVC) tarafındaki rota haritası:
 | :--- | :--- | :--- | :--- |
 | **Mailtrap** (Email Testing) | Hoş geldin e-postası, şifre sıfırlama bağlantısı, "şifren değişti" bildirimi, yönetim panelinden test e-postası | `AuthController` / `AdminController` → `MailService` → `MailtrapProvider` (nodemailer SMTP) | `MAILTRAP_USER`, `MAILTRAP_PASS` (+ `MAILTRAP_HOST`, `MAILTRAP_PORT`, `MAIL_FROM`, `CLIENT_URL`) |
 | **Console** (yedek) | Mailtrap ayarlı değilken ve testlerde e-postayı terminale yazar, bellekte son 50 mesajı tutar | `MailService` → `ConsoleProvider` | `MAIL_PROVIDER=console` ya da Mailtrap bilgileri boş |
+| **Telegram** | Yeni ilan yayınlanınca seçilen sohbete kısa bildirim (isteğe bağlı) | `ApiJobController` / `JobController` → `NotifyService` (`fetch`) | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (boşsa kapalı) |
 | **Gravatar** | Profil fotoğrafı: e-postanın MD5 özetinden resim adresi. Hesap ya da API anahtarı gerekmez; Gravatar'ı olmayan kişide baş harfli rozet görünür | `AuthService` / `AdminService` → `AvatarService` → `GravatarProvider` | `AVATAR_PROVIDER=gravatar` (kapatmak için `none`) |
 
 ### E-posta akışları
 
 | Ne zaman? | E-posta | Uç nokta |
 | :--- | :--- | :--- |
-| Kayıt olunca | "AlumniTrack'e hoş geldin" + profil bağlantısı (mezunlara doğrulama notu) | `POST /api/auth/register` |
+| Kayıt olunca | "E-postanı doğrula" + 24 saat geçerli, tek kullanımlık bağlantı (`/verify-email?token=…`) | `POST /api/auth/register`, `POST /api/auth/resend-verification` |
+| E-posta doğrulanınca | "AlumniTrack'e hoş geldin" + profil bağlantısı (mezunlara doğrulama notu) | `POST /api/auth/verify-email` |
 | Şifremi unuttum | "Şifreni sıfırla" + 30 dakika geçerli, tek kullanımlık bağlantı (`/reset-password?token=…`) | `POST /api/auth/forgot-password` |
 | Şifre değişince | "Şifren değişti" uyarısı | `POST /api/auth/reset-password` |
 | Yönetim paneli | "Test e-postası" (alıcı seçilebilir) | `POST /api/admin/mail/test` (yalnızca ADMIN) |
 
 Kurallar:
 - `forgot-password` hesap olsa da olmasa da **aynı cevabı** verir (kayıtlı e-postalar dışarıdan öğrenilemez).
-- Sıfırlama token'ı 32 rastgele bayttır; veritabanına (`password_resets`) yalnızca **SHA-256 özeti** yazılır. Süresi dolmuş, kullanılmış ya da bilinmeyen token → `400`.
+- **E-posta doğrulanmadan giriş yapılamaz** (doğru şifreyle bile `403`). Yeniden gönderme de hesap olsun olmasın aynı cevabı verir; aynı hesaba dakikada en fazla bir e-posta gider.
+- Doğrulama ve sıfırlama token'ları 32 rastgele bayttır; veritabanına (`email_verifications`, `password_resets`) yalnızca **SHA-256 özeti** yazılır. Süresi dolmuş, kullanılmış ya da bilinmeyen token → `400`.
 - E-posta gönderilemezse kayıt ve şifre işlemi yine başarılı olur, hata terminale yazılır. Yalnızca paneldeki test, sağlayıcı hatasını `502` ile gösterir.
 - Hesap e-postaları **arka planda** gönderilir: kullanıcı beklemez ve `forgot-password` cevabının süresi hesabın var olup olmadığını ele vermez.
+- **Dış servis çökerse uygulama çalışmaya devam eder.** Mailtrap'in her bağlantı adımında ve Telegram isteğinde sınır **5 saniye**dir; hata yalnızca terminale yazılır.
 - Mailtrap ücretsiz planı arka arkaya gelen e-postaları `550 Too many emails per second` ile reddeder. `MailtrapProvider` e-postaları bir **sıraya** alır, birer birer gönderir ve reddedileni 5 / 10 / 20 saniye sonra yeniden dener.
 
 ### Mailtrap kurulumu (adım adım)
@@ -154,9 +159,25 @@ Kurallar:
    ```
 4. Sunucuyu yeniden başlat (`npm run dev`).
 5. Yönetici olarak giriş yap → **Yönetim paneli → E-posta testi** → *Test e-postası gönder*. Rozet "Mailtrap bağlı" olmalı ve e-posta Mailtrap gelen kutusuna düşmeli.
-6. `/register` ile hesap aç ve `/forgot-password` ile sıfırlama iste: iki e-posta da Mailtrap'te görünür.
+6. `/register` ile hesap aç: doğrulama e-postası Mailtrap'te görünür. Bağlantıya tıkla, sonra giriş yap. `/forgot-password` e-postası da aynı kutuya düşer.
 
 > Mailtrap'in test gelen kutusu e-postaları gerçek alıcıya **göndermez**; bu yüzden geliştirmede güvenlidir. `.env` dosyası `.gitignore` içindedir, şifreler repoya girmez.
+
+### Telegram kurulumu (isteğe bağlı)
+
+1. Telegram'da **@BotFather** → `/newbot` → verdiği token'ı `server/.env` içinde `TELEGRAM_BOT_TOKEN` yap.
+2. Yeni bota bir mesaj yaz (ya da botu bir gruba ekle).
+3. `https://api.telegram.org/bot<TOKEN>/getUpdates` adresini aç, `chat.id` değerini `TELEGRAM_CHAT_ID` yap.
+4. Sunucuyu yeniden başlat ve bir ilan yayınla: mesaj sohbete düşer.
+
+### Sağlık kontrolü (`GET /api/health`)
+
+| Durum | Kod | Cevap |
+| :--- | :--- | :--- |
+| Her şey çalışıyor | `200` | `{ "status": "ok", "checks": { "database": …, "mail": …, "telegram": … } }` |
+| Veritabanı ya da e-posta sunucusu cevap vermiyor | `503` | `"status": "error"`; hangisinin çöktüğü `checks` içinde yazar |
+
+E-posta sonucu 5 dakika (hata ise 30 saniye) saklanır; her yoklamada Mailtrap'e bağlanılmaz. Ayarlanmamış Telegram hata sayılmaz.
 
 ---
 
@@ -210,18 +231,20 @@ alumni-tracking-system/
 | HTTP Metodu | Rota / URL | Katman | Açıklama |
 | :--- | :--- | :--- | :--- |
 | **GET** | `/users` | View | Kullanıcı listesi HTML sayfası (Arama & filtreleme destekli) |
-| **GET** | `/users/new` | View | Yeni kullanıcı oluşturma HTML formu |
-| **POST** | `/users` | View | Form verisi ile yeni kullanıcı kaydetme ve listeye yönlendirme |
+| **GET** | `/users/new` 🔒 | View | Yeni kullanıcı oluşturma HTML formu |
+| **POST** | `/users` 🔒 | View | Form verisi ile yeni kullanıcı kaydetme ve listeye yönlendirme |
 | **GET** | `/users/:id` | View | Tekil kullanıcı profil detayı HTML sayfası |
-| **GET** | `/users/:id/edit` | View | Kullanıcı bilgisi düzenleme HTML formu |
-| **POST** | `/users/:id/edit` | View | Kullanıcı güncelleme formunu işleme |
-| **POST/GET** | `/users/:id/delete` | View | Kullanıcı kaydını silme ve listeye yönlendirme |
+| **GET** | `/users/:id/edit` 🔒 | View | Kullanıcı bilgisi düzenleme HTML formu |
+| **POST** | `/users/:id/edit` 🔒 | View | Kullanıcı güncelleme formunu işleme |
+| **POST** | `/users/:id/delete` 🔒 | View | Kullanıcı kaydını silme ve listeye yönlendirme |
 | **GET** | `/api/users` | REST API | Tüm kullanıcıları JSON formatında getirir |
-| **POST** | `/api/users` | REST API | Yeni kullanıcı oluşturur (`201 Created`) |
+| **POST** | `/api/users` | REST API | Yeni kullanıcı oluşturur (`201 Created`; rol yalnızca Alumni / Student, `409` e-posta kayıtlı) |
 | **GET** | `/api/users/:id` | REST API | ID'ye göre tekil kullanıcı JSON verisi |
-| **PUT** | `/api/users/:id` | REST API | Kullanıcıyı bütünsel olarak günceller |
-| **PATCH** | `/api/users/:id` | REST API | Kullanıcıyı kısmi olarak günceller |
-| **DELETE** | `/api/users/:id` | REST API | Kullanıcı kaydını siler (`200 OK`) |
+| **PUT** | `/api/users/:id` 🔒 | REST API | Kullanıcıyı bütünsel olarak günceller (kendisi ya da ADMIN; rol değişmez) |
+| **PATCH** | `/api/users/:id` 🔒 | REST API | Kullanıcıyı kısmi olarak günceller (kendisi ya da ADMIN; rol değişmez) |
+| **DELETE** | `/api/users/:id` 🔒 | REST API | Kullanıcı kaydını siler (yalnızca ADMIN) |
+
+> 🔒 HTML sayfalarında ekleme, düzenleme ve silme yalnızca **ADMIN** içindir (duyurularda ADMIN ve FACULTY). Giriş yoksa `/login?next=…` sayfasına yönlendirilir; oturum `HttpOnly`, `SameSite=Lax` çerezde tutulur.
 
 ### 1b. İş İlanları ve Başvurular (Jobs & Applications)
 
@@ -307,18 +330,18 @@ Terminal log örneği:
 | HTTP Metodu | Rota / URL | Katman | Açıklama |
 | :--- | :--- | :--- | :--- |
 | **GET** | `/announcements` | View UI | Duyuru panosu ve yönetim arayüzü (Filtreleme & Arama) |
-| **GET** | `/announcements/new` | View UI | Yeni duyuru yayınlama formu |
-| **POST** | `/announcements` | View UI | Yeni duyuru oluşturup panoya yönlendirme |
+| **GET** | `/announcements/new` 🔒 | View UI | Yeni duyuru yayınlama formu |
+| **POST** | `/announcements` 🔒 | View UI | Yeni duyuru oluşturup panoya yönlendirme |
 | **GET** | `/announcements/:id` | View UI | Tekil duyuru makale görünümü |
-| **GET** | `/announcements/:id/edit`| View UI | Duyuru düzenleme formu |
-| **POST** | `/announcements/:id/edit`| View UI | Duyuruyu güncelleme |
-| **POST/GET** | `/announcements/:id/delete`| View UI | Duyuruyu silme |
+| **GET** | `/announcements/:id/edit` 🔒 | View UI | Duyuru düzenleme formu |
+| **POST** | `/announcements/:id/edit` 🔒 | View UI | Duyuruyu güncelleme |
+| **POST** | `/announcements/:id/delete` 🔒 | View UI | Duyuruyu silme |
 | **GET** | `/api/announcements` | REST API | Tüm duyuruları JSON formatında getirir |
-| **POST** | `/api/announcements` | REST API | Yeni duyuru ekler (`201 Created`) |
+| **POST** | `/api/announcements` 🔒 | REST API | Yeni duyuru ekler (`201 Created`) |
 | **GET** | `/api/announcements/:id` | REST API | Tekil duyuru JSON verisi |
-| **PUT** | `/api/announcements/:id` | REST API | Duyuruyu bütünsel olarak günceller |
-| **PATCH** | `/api/announcements/:id` | REST API | Duyuruyu kısmi olarak günceller |
-| **DELETE** | `/api/announcements/:id` | REST API | Duyuruyu siler |
+| **PUT** | `/api/announcements/:id` 🔒 | REST API | Duyuruyu bütünsel olarak günceller |
+| **PATCH** | `/api/announcements/:id` 🔒 | REST API | Duyuruyu kısmi olarak günceller |
+| **DELETE** | `/api/announcements/:id` 🔒 | REST API | Duyuruyu siler |
 
 ### 3. Sistem & Ders İçi Temel Uç Noktalar (Whiteboard Rotaları)
 
@@ -330,7 +353,8 @@ Terminal log örneği:
 | **GET** | `/sum/:number1/:number2` | İki sayıyı toplama rotası | `/sum/15/27` ➡️ `"42"` |
 | **GET** | `/api/swagger` (veya `/api-docs`) | Swagger UI Etkileşimli API Dokümantasyonu | HTML Arayüzü |
 | **GET** | `/api/swagger.json` | OpenAPI 3.0 Ham JSON Spesifikasyonu | JSON |
-| **GET** | `/api/health` | Sunucu sağlık durumu (Uptime, RAM, CPU) | JSON |
+| **GET** | `/api/health` | Sağlık: veritabanı, e-posta, Telegram, uptime, RAM (`200` / `503`) | JSON |
+| **GET** | `/api/home` | Ana sayfadaki sayılar ve listeler (veritabanından; e-posta içermez) | JSON |
 | **GET** | `/404` | Genel 404 sayfası (tanımsız sayfalar buraya yönlendirilir) | HTML, `404` |
 
 ---
@@ -342,7 +366,7 @@ Terminal log örneği:
 ```plaintext
 Client                                         Server
   │  POST /api/auth/login {email, password}  ──►  şifre bcrypt ile karşılaştırılır
-  │  ◄──  200 { token, user }                     JWT imzalanır (id, email, role, jti; 7 gün)
+  │  ◄──  200 { token, user }                     JWT imzalanır (id, email, role, jti; 1 saat)
   │
   │  GET /api/... + Authorization: Bearer <token> ──►  authenticate  (401: yok / geçersiz / çıkış yapılmış)
   │                                                    authorize([ADMIN])  (403: rol yetmiyor)
@@ -355,10 +379,12 @@ Client                                         Server
 
 | Metot | Rota | Erişim | Açıklama |
 | :--- | :--- | :--- | :--- |
-| **POST** | `/api/auth/register` | herkes | Kayıt: `firstName`, `lastName`, `email`, `password` (≥8, harf + rakam), `role` (`STUDENT`/`ALUMNI`), `department`, `graduationYear`, `company?`, `headline?`, `location?`, `acceptTerms: true` → `201 { token, user }`, `400 validation failed`, `409` e-posta kayıtlı |
-| **POST** | `/api/auth/login` | herkes | `{ email, password }` → `200 { token, user }`, `401` e-posta ya da şifre hatalı |
+| **POST** | `/api/auth/register` | herkes | Kayıt: `firstName`, `lastName`, `email`, `password` (≥8, harf + rakam), `role` (`STUDENT`/`ALUMNI`), `department`, `graduationYear`, `company?`, `headline?`, `location?`, `acceptTerms: true` → `201 { user }` + doğrulama e-postası, `400 validation failed`, `409` e-posta kayıtlı |
+| **POST** | `/api/auth/verify-email` | herkes | `{ token }` → `200`, `400` bağlantı geçersiz / süresi dolmuş / kullanılmış |
+| **POST** | `/api/auth/resend-verification` | herkes | `{ email }` → her durumda aynı `200` cevabı |
+| **POST** | `/api/login` (= `/api/auth/login`) | herkes | `{ email, password }` → `200 { token, user }`, `401` e-posta ya da şifre hatalı, `403` e-posta doğrulanmamış |
 | **POST** | `/api/auth/logout` | 🔒 giriş | Token'ı iptal eder |
-| **GET** | `/api/auth/me` | 🔒 giriş | Giriş yapan kullanıcı (ilan ve başvuru sayılarıyla) |
+| **GET** | `/api/me` (= `/api/auth/me`) | 🔒 giriş | Giriş yapan kullanıcı (ilan ve başvuru sayılarıyla) |
 | **PATCH** | `/api/auth/me` | 🔒 giriş | Kendi profilini düzenler |
 | **POST** | `/api/auth/forgot-password` | herkes | `{ email }` → sıfırlama bağlantısı e-postayla gider (hesap yoksa da aynı `200` cevabı) |
 | **POST** | `/api/auth/reset-password` | herkes | `{ token, password }` → `200` şifre değişti, `400` bağlantı geçersiz / süresi dolmuş / kullanılmış |
@@ -376,6 +402,7 @@ Client                                         Server
 | `authenticate` | `Bearer` token'ı doğrular, iptal edilmiş mi bakar, kullanıcıyı ve **güncel rolünü veritabanından** okuyup `req.user`'a koyar. Hata → `401 { error: "unauthorized" }` |
 | `authorize([roller])` | `req.user.role` listede değilse `403 { error: "forbidden" }` |
 | `selfOrAdmin("id")` | `/:id` giriş yapan kullanıcının kendisi değilse (ve ADMIN değilse) `403` |
+| `pageAuth([roller])` | HTML sayfaları: oturum çerezine bakar; giriş yoksa `/login`, rol yetmiyorsa 403 sayfası |
 
 Örnek: `POST /api/users/:id/jobs` → `authenticate` → `selfOrAdmin` → `validateJobPosting` → controller.
 
@@ -383,7 +410,7 @@ Client                                         Server
 
 | Parça | Dosya | Görev |
 | :--- | :--- | :--- |
-| Oturum | `client/src/lib/auth.tsx` | `AuthProvider` / `useAuth()`: token `localStorage`'da, açılışta `GET /auth/me` ile doğrulanır, `signOut()` sunucuda token'ı iptal eder |
+| Oturum | `client/src/lib/auth.tsx` | `AuthProvider` / `useAuth()`: token `localStorage`'da, açılışta `GET /auth/me` ile doğrulanır, `signOut()` sunucuda token'ı iptal eder. Token'ın süresi (1 saat) sayfa açıkken dolarsa `lib/api.ts` girişe yönlendirir |
 | Sayfa koruması | `client/src/components/RequireAuth.tsx` | Giriş yoksa `/login?next=…`, rol uygun değilse 403 kartı |
 | Dinamik menü | `client/src/components/Navbar.tsx` | Menü öğeleri role göre: ziyaretçi → herkese açık sayfalar; giriş → Mentorluk, Profilim, Başvurularım; ALUMNI/FACULTY/ADMIN → İlanlarım; ADMIN → Yönetim paneli. Altta ad, rol ve **Çıkış yap** |
 | Kayıt / giriş | `/register`, `/login` | Alan hataları sunucunun `fields` cevabından, alanın altında gösterilir; girişten sonra role göre yönlendirme (`ADMIN` → `/admin`, diğerleri → `/me`) |
@@ -393,6 +420,8 @@ Client                                         Server
 > Menüde bir bağlantının görünmemesi güvenlik değildir; aynı kurallar sunucuda `authorize` / `selfOrAdmin` ile de uygulanır. Doğrudan API'ye istek atan biri de 401/403 alır.
 
 ### Yönetici hesabı
+
+Canlı ortamda ilk yönetici `ADMIN_EMAIL` ve `ADMIN_PASSWORD` değişkenlerinden açılır: sunucu başlarken bu hesap yoksa oluşturur, varsa dokunmaz.
 
 Seed iki yönetici oluşturur (şifre: `Password123!`):
 
@@ -498,6 +527,8 @@ npm test
 
 Testler kullanıcı, duyuru, view ve swagger uçlarına ek olarak, veritabanı bağlıyken **jobs ve applications** akışını da sınar: 201/400/404, `GET /api/users/:id` içindeki `jobs`, başvuruda 201/409/404, iki liste, profil sayfası ve delete rule (cascade). Sonda `0 FAILED` görmelisiniz.
 
+Testler e-posta doğrulama (süresi dolmuş, kullanılmış, eski bağlantı), yetkisiz yazma istekleri, Telegram ve e-posta sunucusu çökmesi durumlarını da sınar. GitHub Actions her push'ta aynı testleri boş bir PostgreSQL üzerinde çalıştırır.
+
 ### (Opsiyonel) Frontend
 
 ```bash
@@ -548,15 +579,16 @@ Yerelde servisleri `docker-compose.yml` tanımlıyor. Render'da bu işi kökteki
 3. **Render'da Blueprint oluştur.**
    - [render.com](https://render.com)'a GitHub hesabınla gir.
    - **New → Blueprint** menüsünden bu repoyu seç. Render `render.yaml` dosyasını okur ve iki servisi listeler.
-   - Panelden girilmesi gereken değerleri doldur: `DATABASE_URL` (1. adımdaki adres), `MAILTRAP_USER` ve `MAILTRAP_PASS` (`server/.env`'deki değerler).
+   - Panelden girilmesi gereken değerleri doldur: `DATABASE_URL` (1. adımdaki adres), `MAILTRAP_USER` ve `MAILTRAP_PASS` (`server/.env`'deki değerler). `ADMIN_EMAIL` + `ADMIN_PASSWORD` (ilk yönetici) ve `TELEGRAM_*` isteğe bağlıdır.
+   - Blueprint daha önce kurulduysa Render yeni değişkenleri sormaz: API servisi → **Environment** sekmesinden elle eklenir.
    - `JWT_SECRET` değerini Render kendisi rastgele üretir.
 4. **Deploy'u başlat.** **Apply** dedikten sonra Render iki servisi kurar.
-   - API build'i sırasında `prisma migrate deploy` da çalışır. Yeni migration'lar her deploy'da otomatik uygulanır.
+   - API her açılışta önce `prisma migrate deploy` çalıştırır (`server/scripts/start.js`), sonra istek kabul eder. Veritabanı uyuyorsa birkaç kez dener.
 5. **Kontrol et.**
    - `https://alumni-tracking-api.onrender.com/api/health` adresi `200` dönmeli.
    - Site `https://alumni-tracking-client.onrender.com` adresinde açılır. Demo hesaplar yerel kurulumla aynıdır.
 
-Sonrası otomatik: `main`'e yapılan her push iki servisi de yeniden deploy eder.
+Sonrası otomatik: `main`'e yapılan push'ta önce GitHub Actions çalışır (testler, Docker imajı, `/api/health`). **Hepsi yeşilse** Render iki servisi yeniden deploy eder.
 
 **Bilinmesi gerekenler:**
 - **Uyku modu:** Ücretsiz servisler 15 dakika istek gelmezse uyur. İlk istek 30–60 saniye sürebilir.
@@ -569,8 +601,9 @@ Sonrası otomatik: `main`'e yapılan her push iki servisi de yeniden deploy eder
 
 ## 🔐 Ortam Değişkenleri (Environment Variables)
 
-- **`JWT_SECRET`**, **`JWT_EXPIRES_IN`** (`server/.env`): token imzalama anahtarı ve süresi (varsayılan `7d`). Gerçek ortamda uzun, rastgele bir `JWT_SECRET` kullanın.
+- **`JWT_SECRET`**, **`JWT_EXPIRES_IN`** (`server/.env`): token imzalama anahtarı ve süresi (varsayılan `1h`). Gerçek ortamda uzun, rastgele bir `JWT_SECRET` kullanın.
 - **`server/.env`**: `npm run dev`, Prisma CLI ve seed bunu okur. `server/.env.example`'dan kopyalanır (adım 3).
+- **`ADMIN_EMAIL`**, **`ADMIN_PASSWORD`**, **`TELEGRAM_BOT_TOKEN`**, **`TELEGRAM_CHAT_ID`** (`server/.env`, isteğe bağlı): ilk yönetici ve ilan bildirimi.
 - **Kök `.env`** (opsiyonel): sadece `docker compose` okur (DB kullanıcı/şifre/port). Yoksa varsayılanlar kullanılır: `postgres` / `postgres` / `alumni_db` / `5432`. Oluşturmak için kök dizinde `cp .env.example .env`.
 - `.env` dosyaları `.gitignore` içindedir. Repoda yalnızca hassas bilgi içermeyen şablonlar (`.env.example`, `.example.env`) bulunur.
 
@@ -597,13 +630,10 @@ Amaç: bir sınıf arkadaşının projeyi **sadece bu README'yi** takip ederek s
 Sistem, çoklu konteyner mimarisini yönetmek ve veritabanı kalıcılığını sağlamak için `docker-compose.yml` kullanır:
 
 ```bash
-# 1. Konteynerleri inşa et ve başlat
+# 1. Konteynerleri inşa et ve başlat (tablolar açılışta otomatik oluşur)
 docker compose up --build -d
 
-# 2. Veritabanı tablolarını oluştur (Migration: init + job_postings_applications + job_posting_rules)
-docker compose exec server npx prisma migrate deploy
-
-# 3. Başlangıç verilerini (Seed) yükle
+# 2. Başlangıç verilerini (Seed) yükle
 docker compose exec server npm run prisma:seed
 ```
 

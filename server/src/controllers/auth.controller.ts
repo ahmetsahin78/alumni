@@ -2,8 +2,10 @@
  * ============================================================================
  * AuthController — kayıt, giriş, çıkış ve "ben" uç noktaları
  * ============================================================================
- *   POST  /api/auth/register  -> 201 { token, user }   (400 validation failed, 409 e-posta kayıtlı)
- *   POST  /api/auth/login     -> 200 { token, user }   (401 e-posta ya da şifre hatalı)
+ *   POST  /api/auth/register  -> 201 { user }          (400 validation failed, 409 e-posta kayıtlı; doğrulama e-postası gider)
+ *   POST  /api/auth/verify-email        -> 200          (400 bağlantı geçersiz / süresi dolmuş)
+ *   POST  /api/auth/resend-verification -> 200          (hesap olsun olmasın aynı cevap)
+ *   POST  /api/auth/login     -> 200 { token, user }   (401 e-posta ya da şifre hatalı, 403 e-posta doğrulanmamış)
  *   POST  /api/auth/logout    -> 200                   (token iptal edilir, tekrar kullanılırsa 401)
  *   GET   /api/auth/me        -> 200 kullanıcı          (401 giriş yok)
  *   PATCH /api/auth/me        -> 200 güncel kullanıcı   (kendi profilini düzenler)
@@ -20,6 +22,7 @@ import {
   updateProfileSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
+  verifyEmailSchema,
 } from "../validations/auth.validation";
 import { AuthRequest, revokeToken } from "../middlewares/auth";
 
@@ -32,9 +35,30 @@ export class AuthController {
         success: true,
         message:
           result.user.role === "ALUMNI"
-            ? "Hesabın oluşturuldu. Mezun doğrulaman yönetici onayından sonra tamamlanacak."
-            : "Hesabın oluşturuldu.",
+            ? "Hesabın oluşturuldu. E-postana gönderdiğimiz bağlantıyla adresini doğrula. Mezun dizininde yönetici onayından sonra görünürsün."
+            : "Hesabın oluşturuldu. E-postana gönderdiğimiz bağlantıyla adresini doğrula.",
         data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  static async verifyEmail(req: Request, res: Response, next: NextFunction) {
+    try {
+      await AuthService.verifyEmail(verifyEmailSchema.parse(req.body).token);
+      return res.status(200).json({ success: true, message: "E-postan doğrulandı. Artık giriş yapabilirsin." });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  static async resendVerification(req: Request, res: Response, next: NextFunction) {
+    try {
+      await AuthService.resendVerification(forgotPasswordSchema.parse(req.body).email);
+      return res.status(200).json({
+        success: true,
+        message: "Bu e-posta ile doğrulanmamış bir hesap varsa yeni bağlantı gönderildi. Bir dakikada en fazla bir e-posta gider.",
       });
     } catch (error) {
       return next(error);

@@ -83,6 +83,10 @@ export class MailService {
     };
   }
 
+  static verify(): Promise<void> {
+    return pickProvider().verify();
+  }
+
   static async send(message: MailMessage): Promise<MailResult> {
     return pickProvider().send({ ...message, from: from() });
   }
@@ -100,12 +104,25 @@ export class MailService {
     }
   }
 
+  static verifyEmail(user: { email: string; firstName: string }, link: string, hours: number) {
+    const { html, text } = layout({
+      heading: "E-postanı doğrula",
+      paragraphs: [
+        `Merhaba ${user.firstName}, AlumniTrack hesabın oluşturuldu. Giriş yapabilmek için bu adresin sana ait olduğunu doğrula.`,
+        `Aşağıdaki bağlantı ${hours} saat geçerli ve yalnızca bir kez kullanılabilir.`,
+      ],
+      button: { label: "E-postamı doğrula", url: link },
+      footnote: "Bu hesabı sen oluşturmadıysan bu e-postayı yok sayabilirsin.",
+    });
+    return this.sendQuietly({ to: user.email, subject: "AlumniTrack e-postanı doğrula", text, html, category: "verify-email" });
+  }
+
   static welcome(user: { email: string; firstName: string; role: string }) {
     const alumni = user.role === "ALUMNI";
     const { html, text } = layout({
       heading: `Hoş geldin, ${user.firstName}!`,
       paragraphs: [
-        "AlumniTrack hesabın oluşturuldu. Beyazıt'tan çıkan her yol burada kesişir: mezunları bul, mentor iste, ilanlara başvur.",
+        "E-postan doğrulandı, hesabın hazır. Beyazıt'tan çıkan her yol burada kesişir: mezunları bul, mentor iste, ilanlara başvur.",
         alumni
           ? "Mezun hesabın bir yöneticinin doğrulamasından sonra mezun dizininde görünecek. Bu sırada profilini tamamlayabilirsin."
           : "Profilini tamamla, sana uygun staj ve iş ilanlarına göz at.",

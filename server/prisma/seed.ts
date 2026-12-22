@@ -309,6 +309,9 @@ async function main() {
     factoryUserIds.push(created.id);
   }
 
+  // Seed hesaplarının e-postası doğrulanmış sayılır (demo girişleri çalışsın)
+  await prisma.user.updateMany({ data: { emailVerifiedAt: new Date() } });
+
   // 5. Seed Skills
   console.log("💡 Seeding Skills catalog...");
   const skillNames = ["Node.js", "React", "TypeScript", "PostgreSQL", "Docker", "Product Management", "Python", "AWS", "Prisma ORM", "Microservices"];
@@ -416,7 +419,7 @@ async function main() {
       title: "2026 Geleneksel Mezunlar Buluşması ve Kariyer Günü",
       description: "İstanbul Üniversitesi tarihi Beyazıt Kampüsü'nde tüm mezunlarımız ve öğrencilerimizle bir araya geliyoruz.",
       location: "Beyazıt Kampüsü Rektörlük Bahçesi, İstanbul",
-      eventDate: new Date("2026-10-15T14:00:00Z"),
+      eventDate: new Date(Date.now() + 30 * 86_400_000), // hep "yaklaşan" kalsın
       isOnline: false,
       maxAttendees: 500,
     },

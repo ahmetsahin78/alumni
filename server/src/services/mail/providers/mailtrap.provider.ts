@@ -16,6 +16,8 @@ import nodemailer, { Transporter } from "nodemailer";
 import { MailMessage, MailProvider, MailResult } from "../mail.types";
 
 const RETRY_DELAYS_MS = [5_000, 10_000, 20_000];
+/** Mailtrap cevap vermezse her adımda en fazla bu kadar beklenir */
+const TIMEOUT_MS = 5_000;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class MailtrapProvider implements MailProvider {
@@ -34,9 +36,16 @@ export class MailtrapProvider implements MailProvider {
         host: process.env.MAILTRAP_HOST || "sandbox.smtp.mailtrap.io",
         port: Number(process.env.MAILTRAP_PORT || 2525),
         auth: { user: process.env.MAILTRAP_USER, pass: process.env.MAILTRAP_PASS },
+        connectionTimeout: TIMEOUT_MS,
+        greetingTimeout: TIMEOUT_MS,
+        socketTimeout: TIMEOUT_MS,
       });
     }
     return this.transporter;
+  }
+
+  async verify(): Promise<void> {
+    await this.transport().verify();
   }
 
   private async deliver(message: MailMessage & { from: string }): Promise<MailResult> {

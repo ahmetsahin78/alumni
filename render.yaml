@@ -10,8 +10,9 @@ services:
     plan: free
     region: frankfurt
     rootDir: server
-    # Ücretsiz planda pre-deploy komutu yok; migration'lar build sırasında uygulanır.
-    buildCommand: npm ci --include=dev && npx prisma generate && npm run build && npx prisma migrate deploy
+    autoDeployTrigger: checksPass # GitHub Actions yeşil değilse deploy etme
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build
+    # npm start önce migration'ları uygular, sonra sunucuyu açar (server/scripts/start.js)
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
@@ -24,9 +25,17 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: JWT_EXPIRES_IN
-        value: 7d
+        value: 1h
       - key: CLIENT_URL # şifre sıfırlama bağlantıları bu adrese gider
         value: https://alumni-tracking-client.onrender.com
+      - key: ADMIN_EMAIL # ilk yönetici; hesap yoksa açılışta oluşturulur
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN # isteğe bağlı: yeni ilan bildirimi
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
       - key: MAILTRAP_USER
         sync: false
       - key: MAILTRAP_PASS
@@ -41,6 +50,7 @@ services:
     plan: free
     region: frankfurt
     rootDir: client
+    autoDeployTrigger: checksPass
     buildCommand: npm ci && npm run build
     startCommand: npx next start -p $PORT
     envVars:

@@ -1,12 +1,14 @@
 import { Request, Response } from "express";
 import os from "os";
+import { HealthService } from "../services/health.service";
 
 /**
  * Controller for GET /api/health
- * Returns comprehensive server and system diagnostics in JSON format
+ * 200: her şey çalışıyor. 503: veritabanı ya da e-posta sunucusu cevap vermiyor (checks alanı hangisi olduğunu söyler).
  */
 export class HealthController {
-  public static check(req: Request, res: Response): void {
+  public static async check(req: Request, res: Response): Promise<void> {
+    const { ok, checks } = await HealthService.checks();
     const totalMemBytes = os.totalmem();
     const freeMemBytes = os.freemem();
     const usedMemBytes = totalMemBytes - freeMemBytes;
@@ -21,8 +23,9 @@ export class HealthController {
 
     const memoryInfo = process.memoryUsage();
 
-    res.status(200).json({
-      status: "healthy",
+    res.status(ok ? 200 : 503).json({
+      status: ok ? "ok" : "error",
+      checks,
       service: "alumni-tracker-api",
       timestamp: new Date().toISOString(),
       uptime: {

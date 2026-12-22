@@ -116,7 +116,7 @@ export class UserViews {
             <td class="end">
               <div class="actions" style="justify-content:flex-end">
                 <a href="/users/${u.id}/edit" class="btn btn-secondary btn-sm">Düzenle</a>
-                <form action="/users/${u.id}/delete" method="POST" onsubmit="return confirm('${esc(u.name)} silinsin mi? Bu işlem geri alınamaz.');">
+                <form action="/users/${u.id}/delete" method="POST" onsubmit="return confirm('Bu kullanıcı ve ilanları silinsin mi? Bu işlem geri alınamaz.');">
                   <button type="submit" class="btn btn-danger btn-sm">Sil</button>
                 </form>
               </div>

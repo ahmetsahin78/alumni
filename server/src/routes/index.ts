@@ -7,6 +7,9 @@ import jobRoutes from "./job.routes";
 import utilityRoutes from "./utility.routes";
 import authRoutes from "./auth.routes";
 import adminRoutes from "./admin.routes";
+import { AuthController } from "../controllers/auth.controller";
+import { HomeController } from "../controllers/home.controller";
+import { authenticate } from "../middlewares/auth";
 
 const router = Router();
 
@@ -14,6 +17,9 @@ const router = Router();
  * 1. GET /api/health -> JSON system status
  */
 router.get("/health", HealthController.check);
+
+/** GET /api/home -> ana sayfa özeti (gerçek veri, herkese açık) */
+router.get("/home", HomeController.summary);
 
 /**
  * 2. In-Memory Alumni CRUD Routes (Week 03)
@@ -40,6 +46,9 @@ router.use("/jobs", jobRoutes);
  */
 router.use("/auth", authRoutes);
 router.use("/admin", adminRoutes);
+// Kısa adresler: /api/auth/login ve /api/auth/me ile aynı
+router.post("/login", AuthController.login);
+router.get("/me", authenticate, AuthController.getMe);
 
 /**
  * 7. Utility Routes (/api/hello, /api/sum)

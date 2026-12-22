@@ -10,6 +10,8 @@ import os from "os";
 import path from "path";
 import { errorHandler } from "./middlewares/errorHandler";
 import { consoleMail } from "./services/mail/mail.service";
+import { HealthService } from "./services/health.service";
+import { NotifyService } from "./services/notify/notify.service";
 
 async function runCourseAssignmentTests() {
   console.log("\n============================================================");
@@ -48,7 +50,34 @@ async function runCourseAssignmentTests() {
     const healthRes = await fetch(`${baseUrl}/api/health`);
     assert(healthRes.status === 200, "GET /api/health returns HTTP 200");
     const healthData: any = await healthRes.json();
-    assert(healthData.status === "healthy", "Health status is 'healthy'");
+    assert(healthData.status === "ok", "Health status is 'ok'");
+    assert(healthData.checks?.database?.status === "ok" && healthData.checks?.mail?.status === "ok", "Health checks list database and mail");
+
+    // E-posta sunucusu çökerse 503
+    const realVerify = consoleMail.verify;
+    consoleMail.verify = async () => { throw new Error("smtp secret-host down"); };
+    HealthService.clearCache();
+    const sick = await fetch(`${baseUrl}/api/health`);
+    const sickText = await sick.text();
+    assert(sick.status === 503 && JSON.parse(sickText).checks.mail.status === "error", "Mail server down -> /api/health returns 503");
+    assert(!sickText.includes("secret-host"), "503 body does not leak the provider error");
+    consoleMail.verify = realVerify;
+    HealthService.clearCache();
+
+    // Testlerin geri kalanı için yönetici girişi (seed gerekir): kısa adres + HTML oturum çerezi
+    const adminCreds = { email: "admin@istanbul.edu.tr", password: "Password123!" };
+    const shortLogin = await fetch(`${baseUrl}/api/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(adminCreds),
+    });
+    const seedToken: string = ((await shortLogin.json()) as any)?.data?.token ?? "";
+    assert(shortLogin.status === 200 && Boolean(seedToken), "POST /api/login works for the seed admin");
+    const { iat, exp } = JSON.parse(Buffer.from(seedToken.split(".")[1] ?? "e30", "base64url").toString());
+    if (!process.env.JWT_EXPIRES_IN || process.env.JWT_EXPIRES_IN === "1h") assert(exp - iat === 3600, "Token expires in one hour");
+    const bearer = { "Content-Type": "application/json", Authorization: `Bearer ${seedToken}` };
+    const shortMe = await fetch(`${baseUrl}/api/me`, { headers: bearer });
+    assert(shortMe.status === 200 && !(await shortMe.text()).includes("passwordHash"), "GET /api/me returns the user without the hash");
     assert(typeof healthData.uptime === "object", "Health response includes uptime object");
     assert(typeof healthData.memory === "object", "Health response includes memory details");
 
@@ -108,10 +137,23 @@ async function runCourseAssignmentTests() {
     const fetchedUser: any = await getUserRes.json();
     assert(fetchedUser.id === createdUserId, "Fetched user ID matches");
 
+    // Yetki kuralları: herkese açık uç nokta rol veremez, yazma işlemleri giriş ister
+    assert(createdUser.role === "Alumni", "POST /api/users ignores a client-sent Faculty/Admin role");
+    const dupUser = await fetch(`${baseUrl}/api/users`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(newUserPayload),
+    });
+    assert(dupUser.status === 409, "POST /api/users with the same email returns 409");
+    for (const method of ["PUT", "PATCH", "DELETE"]) {
+      const r = await fetch(`${baseUrl}/api/users/${createdUserId}`, { method });
+      assert(r.status === 401, `${method} /api/users/:id without token returns 401`);
+    }
+
     // 3.4 PUT /api/users/:id
     const putUserRes = await fetch(`${baseUrl}/api/users/${createdUserId}`, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
+      headers: bearer,
       body: JSON.stringify({
         name: "Ord. Prof. Dr. Cahit Arf",
         email: "cahit.arf@istanbul.edu.tr",
@@ -128,12 +170,13 @@ async function runCourseAssignmentTests() {
     // 3.5 PATCH /api/users/:id
     const patchUserRes = await fetch(`${baseUrl}/api/users/${createdUserId}`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ company: "ODTÜ & TÜBİTAK" }),
+      headers: bearer,
+      body: JSON.stringify({ company: "ODTÜ & TÜBİTAK", role: "Admin" }),
     });
     assert(patchUserRes.status === 200, "PATCH /api/users/:id returns HTTP 200");
     const patchUserData: any = await patchUserRes.json();
     assert(patchUserData.company === "ODTÜ & TÜBİTAK", "PATCH updated user company");
+    assert(patchUserData.role === "Alumni", "PATCH /api/users/:id never changes the role");
     assert(patchUserData.name === "Ord. Prof. Dr. Cahit Arf", "PATCH preserved user name");
 
     // ------------------------------------------------------------------
@@ -220,9 +263,82 @@ async function runCourseAssignmentTests() {
       };
       const applicantRes = await fetch(`${baseUrl}/api/auth/register`, json(registerBody));
       const applicant: any = await applicantRes.json();
-      assert(applicantRes.status === 201 && Boolean(applicant.data?.token), "POST /api/auth/register returns 201 + token");
+      assert(applicantRes.status === 201 && !applicant.data?.token, "POST /api/auth/register returns 201 without a token");
       applicantId = applicant.data?.user?.id ?? null;
-      applicantToken = applicant.data?.token ?? "";
+
+      // E-posta doğrulama: doğrulanmadan giriş yok
+      const tryLogin = (password: string) => fetch(`${baseUrl}/api/auth/login`, json({ email: applicantEmail, password }));
+      const mailToken = () =>
+        consoleMail.outbox.find((m) => m.to === applicantEmail && m.category === "verify-email")?.text.match(/token=([a-f0-9]{64})/)?.[1] ?? "";
+      assert((await tryLogin("Sifre1234")).status === 403, "Unverified user with the right password gets 403");
+      assert((await tryLogin("yanlis123")).status === 401, "Unverified user with a wrong password still gets 401");
+      const firstToken = mailToken();
+      assert(firstToken.length === 64, "Register e-mails a verification link");
+      const storedVerify = await prisma.emailVerification.findFirst({ where: { userId: applicantId! } });
+      assert(storedVerify?.tokenHash !== firstToken, "Only the hash of the verification token is stored");
+
+      const resend = (email: string) => fetch(`${baseUrl}/api/auth/resend-verification`, json({ email }));
+      await resend(applicantEmail);
+      assert(mailToken() === firstToken, "Resend within a minute sends no second e-mail");
+      await prisma.emailVerification.updateMany({ where: { userId: applicantId! }, data: { createdAt: new Date(Date.now() - 120_000) } });
+      const resendKnown: any = await (await resend(applicantEmail)).json();
+      const resendUnknown: any = await (await resend("kimse.yok@ogr.iu.edu.tr")).json();
+      assert(resendKnown.message === resendUnknown.message, "Resend answers the same for known and unknown e-mails");
+      const secondToken = mailToken();
+      const verify = (token: string) => fetch(`${baseUrl}/api/auth/verify-email`, json({ token }));
+      assert(secondToken !== firstToken && (await verify(firstToken)).status === 400, "A new link invalidates the old one");
+
+      await prisma.emailVerification.updateMany({ where: { userId: applicantId!, usedAt: null }, data: { expiresAt: new Date(Date.now() - 1000) } });
+      assert((await verify(secondToken)).status === 400, "An expired verification link returns 400");
+      await prisma.emailVerification.updateMany({ where: { userId: applicantId!, usedAt: null }, data: { expiresAt: new Date(Date.now() + 60_000) } });
+      assert((await verify(secondToken)).status === 200, "POST /api/auth/verify-email returns 200");
+      assert((await verify(secondToken)).status === 400, "A verification link works only once");
+      const firstLogin: any = await (await tryLogin("Sifre1234")).json();
+      applicantToken = firstLogin.data?.token ?? "";
+      assert(Boolean(applicantToken), "After verification the user can log in");
+
+      // Sahiplik: başkasının kaydı ve silme
+      const patchOther = await fetch(`${baseUrl}/api/users/${createdUserId}`, authed(applicantToken, { company: "x" }, "PATCH"));
+      assert(patchOther.status === 403, "PATCH another user returns 403");
+      const deleteOther = await fetch(`${baseUrl}/api/users/${createdUserId}`, authed(applicantToken, undefined, "DELETE"));
+      assert(deleteOther.status === 403, "DELETE /api/users/:id by a non-admin returns 403");
+      const studentAnnounce = await fetch(`${baseUrl}/api/announcements`, authed(applicantToken, { title: "x", content: "x", author: "x" }));
+      assert(studentAnnounce.status === 403, "Student cannot publish an announcement (403)");
+
+      // Telegram: çökse de ilan kaydedilir, token terminale yazılmaz
+      const realFetch = globalThis.fetch;
+      const realError = console.error;
+      const telegramCalls: string[] = [];
+      let errorOutput = "";
+      process.env.TELEGRAM_BOT_TOKEN = "gizli-bot-token";
+      process.env.TELEGRAM_CHAT_ID = "1";
+      globalThis.fetch = (async (url: any, init: any) => {
+        if (!String(url).includes("api.telegram.org")) return realFetch(url, init);
+        telegramCalls.push(String(init.body));
+        throw new Error(`connect failed ${url}`);
+      }) as typeof fetch;
+      console.error = (...args: unknown[]) => { errorOutput += args.join(" "); };
+      const jobWhileDown = await realFetch(
+        `${baseUrl}/api/users/${createdUserId}/jobs`,
+        authed(adminToken, { title: "Telegram Test", company: "ACME" })
+      );
+      const sent = await NotifyService.send("x");
+      globalThis.fetch = realFetch;
+      console.error = realError;
+      delete process.env.TELEGRAM_BOT_TOKEN;
+      delete process.env.TELEGRAM_CHAT_ID;
+      assert(jobWhileDown.status === 201 && sent === false, "Telegram down -> the job is still saved (201)");
+      assert(telegramCalls[0]?.includes("Telegram Test"), "New job triggers a Telegram message");
+      assert(errorOutput.includes("Telegram") && !errorOutput.includes("gizli-bot-token"), "Telegram error is logged without the bot token");
+      const extraJob: any = await jobWhileDown.json();
+      await prisma.jobPosting.delete({ where: { id: extraJob.id } });
+
+      // Ana sayfa özeti
+      const home = await fetch(`${baseUrl}/api/home`);
+      const homeText = await home.text();
+      const homeData = JSON.parse(homeText).data;
+      assert(home.status === 200 && homeData.openJobs === (await prisma.jobPosting.count({ where: { isActive: true } })), "GET /api/home counts come from the database");
+      assert(!/[\w.]+@[\w-]+\.\w/.test(homeText), "GET /api/home exposes no e-mail address");
 
       // POST /api/jobs/:id/applications -> 401, 201, 409, 404
       const applyNoToken = await fetch(`${baseUrl}/api/jobs/${createdJobId}/applications`, json({}));
@@ -320,7 +436,7 @@ async function runCourseAssignmentTests() {
       // ------------------------------------------------------------------
       console.log("\n--- 3.M Mail Tests (welcome, reset password, admin test) ---");
       const welcome = consoleMail.outbox.find((m) => m.to === applicantEmail && m.category === "welcome");
-      assert(Boolean(welcome), "Register sends a welcome e-mail");
+      assert(Boolean(welcome), "Verifying the e-mail sends a welcome e-mail");
       assert(Boolean(welcome?.html.includes("/me")), "Welcome e-mail links to the profile page");
 
       const forgotKnown = await fetch(`${baseUrl}/api/auth/forgot-password`, json({ email: applicantEmail }));
@@ -371,6 +487,7 @@ async function runCourseAssignmentTests() {
     // 3.6 DELETE /api/users/:id
     const deleteUserRes = await fetch(`${baseUrl}/api/users/${createdUserId}`, {
       method: "DELETE",
+      headers: bearer,
     });
     assert(deleteUserRes.status === 200, "DELETE /api/users/:id returns HTTP 200");
     const deleteUserBody: any = await deleteUserRes.json();
@@ -402,8 +519,31 @@ async function runCourseAssignmentTests() {
     assert(usersHtml.includes("Elif Kaya"), "GET /users contains seed user 'Elif Kaya'");
     assert(usersHtml.includes("<table"), "GET /users renders HTML table");
 
+    // Yazma sayfaları oturum ister
+    const form = (path: string, body: Record<string, string>, cookie = "") =>
+      fetch(`${baseUrl}${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
+        body: new URLSearchParams(body).toString(),
+        redirect: "manual",
+      });
+    const guestForm = await fetch(`${baseUrl}/users/new`, { redirect: "manual" });
+    assert(guestForm.status === 303 && guestForm.headers.get("location") === "/login?next=%2Fusers%2Fnew", "Guest on /users/new is sent to /login");
+    const guestDelete = await form(`/users/${elifId}/delete`, {});
+    assert(guestDelete.headers.get("location")?.startsWith("/login") === true, "Guest cannot delete a user from the page");
+    const badPageLogin = await form("/login", { email: adminCreds.email, password: "yanlis123" });
+    assert(badPageLogin.status === 401, "POST /login with a wrong password returns 401");
+    const pageLogin = await form("/login", { ...adminCreds, next: "//evil.example" });
+    const setCookie = pageLogin.headers.get("set-cookie") ?? "";
+    assert(/HttpOnly/i.test(setCookie) && /SameSite=Lax/i.test(setCookie), "Session cookie is HttpOnly and SameSite=Lax");
+    assert(pageLogin.headers.get("location") === "/users", "POST /login does not redirect to another site");
+    const cookie = setCookie.split(";")[0];
+    const facultyLogin = await form("/login", { email: "elif.kaya@istanbul.edu.tr", password: adminCreds.password });
+    const alumniCookie = (facultyLogin.headers.get("set-cookie") ?? "").split(";")[0];
+    assert((await form(`/users/${elifId}/delete`, {}, alumniCookie)).status === 403, "Non-admin gets 403 on user pages that write");
+
     // 4.2 GET /users/new -> Create Form HTML
-    const userNewFormRes = await fetch(`${baseUrl}/users/new`);
+    const userNewFormRes = await fetch(`${baseUrl}/users/new`, { headers: { Cookie: cookie } });
     assert(userNewFormRes.status === 200, "GET /users/new returns HTTP 200");
     const userNewHtml = await userNewFormRes.text();
     assert(userNewHtml.includes("<form"), "GET /users/new renders HTML form");
@@ -412,7 +552,7 @@ async function runCourseAssignmentTests() {
     // 4.3 POST /users -> Create User via HTML Form (redirects 302 to /users)
     const postUserFormRes = await fetch(`${baseUrl}/users`, {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
       body: new URLSearchParams({
         name: "Halide Edib Adıvar",
         email: "halide.edib@istanbul.edu.tr",
@@ -427,6 +567,8 @@ async function runCourseAssignmentTests() {
     const location = postUserFormRes.headers.get("location");
     assert(Boolean(location && location.includes("/users")), "POST /users redirects to /users");
 
+    await prisma.user.deleteMany({ where: { email: "halide.edib@istanbul.edu.tr" } }).catch(() => undefined);
+
     // 4.4 GET /users/:id -> User Detail View
     const userDetailRes = await fetch(`${baseUrl}/users/${elifId}`);
     assert(userDetailRes.status === 200, "GET /users/:id returns HTTP 200");
@@ -435,7 +577,7 @@ async function runCourseAssignmentTests() {
     assert(userDetailHtml.includes("Junior Backend Developer"), "GET /users/:id shows Elif's seeded job posting");
 
     // 4.5 GET /users/:id/edit -> User Edit Form View
-    const userEditFormRes = await fetch(`${baseUrl}/users/${elifId}/edit`);
+    const userEditFormRes = await fetch(`${baseUrl}/users/${elifId}/edit`, { headers: { Cookie: cookie } });
     assert(userEditFormRes.status === 200, "GET /users/:id/edit returns HTTP 200");
     const userEditHtml = await userEditFormRes.text();
     assert(userEditHtml.includes(`action="/users/${elifId}/edit"`), "Edit form action is /users/:id/edit");
@@ -461,9 +603,11 @@ async function runCourseAssignmentTests() {
       category: "Event",
       priority: "High",
     };
+    const guestApiAnnounce = await fetch(`${baseUrl}/api/announcements`, { method: "POST" });
+    assert(guestApiAnnounce.status === 401, "POST /api/announcements without token returns 401");
     const createAnnounceRes = await fetch(`${baseUrl}/api/announcements`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: bearer,
       body: JSON.stringify(newAnnouncePayload),
     });
     assert(createAnnounceRes.status === 201, "POST /api/announcements returns HTTP 201 Created");
@@ -480,7 +624,7 @@ async function runCourseAssignmentTests() {
     // 5.4 PUT /api/announcements/:id
     const putAnnounceRes = await fetch(`${baseUrl}/api/announcements/${announceId}`, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
+      headers: bearer,
       body: JSON.stringify({
         title: "Bahar Şenliği 2026 (Tarih Güncellendi)",
         content: "Şenlikler 20-22 Mayıs tarihleri arasında yapılacaktır.",
@@ -496,7 +640,7 @@ async function runCourseAssignmentTests() {
     // 5.5 PATCH /api/announcements/:id
     const patchAnnounceRes = await fetch(`${baseUrl}/api/announcements/${announceId}`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
+      headers: bearer,
       body: JSON.stringify({ priority: "Medium" }),
     });
     assert(patchAnnounceRes.status === 200, "PATCH /api/announcements/:id returns HTTP 200");
@@ -506,6 +650,7 @@ async function runCourseAssignmentTests() {
     // 5.6 DELETE /api/announcements/:id
     const deleteAnnounceRes = await fetch(`${baseUrl}/api/announcements/${announceId}`, {
       method: "DELETE",
+      headers: bearer,
     });
     assert(deleteAnnounceRes.status === 200, "DELETE /api/announcements/:id returns HTTP 200");
 
@@ -526,7 +671,7 @@ async function runCourseAssignmentTests() {
     assert(announceUiHtml.includes("Yeni duyuru yayınla"), "GET /announcements contains new announcement button");
 
     // 6.2 GET /announcements/new -> New Form UI
-    const announceNewFormRes = await fetch(`${baseUrl}/announcements/new`);
+    const announceNewFormRes = await fetch(`${baseUrl}/announcements/new`, { headers: { Cookie: cookie } });
     assert(announceNewFormRes.status === 200, "GET /announcements/new returns HTTP 200");
     const announceNewHtml = await announceNewFormRes.text();
     assert(announceNewHtml.includes('name="title"'), "Form includes 'title' input");
@@ -535,7 +680,7 @@ async function runCourseAssignmentTests() {
     // 6.3 POST /announcements -> Form submit
     const postAnnounceFormRes = await fetch(`${baseUrl}/announcements`, {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
       body: new URLSearchParams({
         title: "Test Arayüz Duyurusu",
         content: "Arayüz üzerinden test duyurusu oluşturuldu.",
@@ -546,6 +691,11 @@ async function runCourseAssignmentTests() {
       redirect: "manual",
     });
     assert(postAnnounceFormRes.status === 302, "POST /announcements returns HTTP 302 Redirect");
+    const guestAnnounce = await form("/announcements", { title: "x", content: "x", author: "x" });
+    assert(guestAnnounce.headers.get("location")?.startsWith("/login") === true, "Guest cannot publish an announcement");
+    await form("/logout", {}, cookie);
+    const afterLogout = await fetch(`${baseUrl}/users/new`, { headers: { Cookie: cookie }, redirect: "manual" });
+    assert(afterLogout.status === 303, "The session cookie stops working after logout");
 
     // 6.4 GET /announcements/1 -> Detail UI
     const announceDetailRes = await fetch(`${baseUrl}/announcements/1`);
@@ -566,6 +716,7 @@ async function runCourseAssignmentTests() {
     assert(Boolean(swaggerJson.paths["/announcements"]), "Swagger paths include /announcements (View)");
     assert(Boolean(swaggerJson.paths["/api/alumni"]), "Swagger paths include /api/alumni");
     assert(Boolean(swaggerJson.paths["/api/health"]), "Swagger paths include /api/health");
+    assert(Boolean(swaggerJson.paths["/api/login"]?.post && swaggerJson.paths["/api/admin/users"]?.get), "Swagger lists auth and admin endpoints");
 
     // -------------------------------------------------------------
     // Test 8: Utility Routes (Whiteboard Tasks 1-4)

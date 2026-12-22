@@ -12,6 +12,8 @@ import announcementRoutes from "./routes/announcement.routes";
 import { requestLogger } from "./middlewares/logger";
 import { notFound } from "./middlewares/notFound";
 import { errorHandler } from "./middlewares/errorHandler";
+import { SessionController } from "./controllers/session.controller";
+import { bootstrapAdmin } from "./bootstrapAdmin";
 
 // Load environment variables
 dotenv.config();
@@ -74,6 +76,9 @@ app.get("/alumni", (req: Request, res: Response) => {
 app.use("/", utilityRoutes);
 
 // MVC HTML View Layer Routes (Week 04 In-Class & Homework Tasks)
+app.get("/login", SessionController.form);
+app.post("/login", SessionController.login);
+app.post("/logout", SessionController.logout);
 app.use("/users", userRoutes);
 app.use("/announcements", announcementRoutes);
 
@@ -93,6 +98,7 @@ app.use(errorHandler);
 
 // Start Server
 if (process.env.NODE_ENV !== "test") {
+  bootstrapAdmin().catch((err) => console.error("İlk yönetici oluşturulamadı:", err?.message ?? err));
   app.listen(PORT, () => {
     console.log(`\n======================================================`);
     console.log(`🚀 Alumni Tracking Server is active!`);

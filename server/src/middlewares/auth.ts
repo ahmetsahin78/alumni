@@ -21,10 +21,15 @@ import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import { Role } from "@prisma/client";
 import prisma from "../prisma";
+import { SessionViews } from "../views/session.views";
+
+/** Sunucudaki HTML sayfalarının oturum çerezi (API bunu okumaz, Bearer ister) */
+export const SESSION_COOKIE = "alumni_session";
 
 export interface AuthenticatedUser {
   id: string;
   email: string;
+  name?: string | null;
   role: Role;
 }
 
@@ -59,33 +64,61 @@ function unauthorized(res: Response, reason: string) {
   return res.status(401).json({ success: false, error: "unauthorized", message: reason });
 }
 
+type Session =
+  | { user: AuthenticatedUser; token: { raw: string; jti?: string; exp?: number } }
+  | { reason: string };
+
+/** Token geçerliyse kullanıcıyı (rolüyle, veritabanından) döner; değilse sebebini. */
+export async function userFromToken(raw: string): Promise<Session> {
+  let decoded: jwt.JwtPayload & Partial<AuthenticatedUser>;
+  try {
+    decoded = jwt.verify(raw, jwtSecret()) as jwt.JwtPayload & Partial<AuthenticatedUser>;
+  } catch {
+    return { reason: "Oturumun geçersiz ya da süresi dolmuş. Tekrar giriş yap." };
+  }
+  if (isRevoked(decoded.jti)) return { reason: "Bu oturumdan çıkış yapılmış. Tekrar giriş yap." };
+
+  const user = await prisma.user.findUnique({
+    where: { id: String(decoded.id) },
+    select: { id: true, email: true, name: true, role: true },
+  });
+  if (!user) return { reason: "Hesap bulunamadı." };
+  return { user, token: { raw, jti: decoded.jti, exp: decoded.exp } };
+}
+
+/** Oturum çerezindeki token */
+export function sessionToken(req: Request): string | undefined {
+  return req.headers.cookie?.match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`))?.[1];
+}
+
+/** HTML sayfaları: giriş yoksa /login'e yönlendirir, rol yetmiyorsa 403 sayfası. */
+export const pageAuth = (allowedRoles: Role[]) => async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const raw = sessionToken(req);
+    const session = raw ? await userFromToken(raw) : null;
+    if (!session || !("user" in session)) {
+      const back = req.method === "GET" ? req.originalUrl : req.baseUrl;
+      return res.redirect(303, `/login?next=${encodeURIComponent(back)}`);
+    }
+    if (!allowedRoles.includes(session.user.role)) return res.status(403).send(SessionViews.forbidden());
+    req.user = session.user;
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+};
+
 export const authenticate = async (req: AuthRequest, res: Response, next: NextFunction) => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return unauthorized(res, "Bu işlem için giriş yapmalısın (Authorization: Bearer <token>).");
   }
 
-  const raw = authHeader.slice("Bearer ".length).trim();
-  let decoded: jwt.JwtPayload & Partial<AuthenticatedUser>;
   try {
-    decoded = jwt.verify(raw, jwtSecret()) as jwt.JwtPayload & Partial<AuthenticatedUser>;
-  } catch {
-    return unauthorized(res, "Oturumun geçersiz ya da süresi dolmuş. Tekrar giriş yap.");
-  }
-
-  if (isRevoked(decoded.jti)) {
-    return unauthorized(res, "Bu oturumdan çıkış yapılmış. Tekrar giriş yap.");
-  }
-
-  try {
-    const user = await prisma.user.findUnique({
-      where: { id: String(decoded.id) },
-      select: { id: true, email: true, role: true },
-    });
-    if (!user) return unauthorized(res, "Hesap bulunamadı.");
-
-    req.user = user;
-    req.token = { raw, jti: decoded.jti, exp: decoded.exp };
+    const session = await userFromToken(authHeader.slice("Bearer ".length).trim());
+    if (!("user" in session)) return unauthorized(res, session.reason);
+    req.user = session.user;
+    req.token = session.token;
     return next();
   } catch (err) {
     return next(err);

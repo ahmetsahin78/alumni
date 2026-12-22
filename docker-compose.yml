@@ -51,7 +51,7 @@ services:
       - DB_PORT=5432
       - DATABASE_URL=postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-alumni_db}?schema=public
       - JWT_SECRET=${JWT_SECRET:-super_secret_alumni_tracking_jwt_key_2026}
-      - JWT_EXPIRES_IN=${JWT_EXPIRES_IN:-7d}
+      - JWT_EXPIRES_IN=${JWT_EXPIRES_IN:-1h}
       - CLIENT_URL=${CLIENT_URL:-http://localhost:3000}
     depends_on:
       postgres:
@@ -59,7 +59,8 @@ services:
     volumes:
       - ./server:/app
       - /app/node_modules
-    command: npm run dev
+    # Tablolar yoksa oluşturulur; docker compose up tek başına yeter
+    command: sh -c "npx prisma migrate deploy && npm run dev"
     networks:
       - alumni_network
 

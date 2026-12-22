@@ -29,4 +29,6 @@ export interface MailProvider {
   /** Sağlayıcının çalışması için gereken ayarlar (.env) var mı? */
   isConfigured(): boolean;
   send(message: MailMessage & { from: string }): Promise<MailResult>;
+  /** Sunucuya bağlanıp giriş yapar, e-posta göndermez (/api/health). Ulaşılamazsa hata fırlatır. */
+  verify(): Promise<void>;
 }

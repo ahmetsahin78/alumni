@@ -1,3 +1,42 @@
+/** Kısa tanımlı uç noktalar: [metot, yol, özet, giriş gerekli mi, örnek body] */
+const AUTH_AND_ADMIN: [string, string, string, boolean, object?][] = [
+  ["get", "/api/home", "Ana sayfa özeti", false],
+  ["post", "/api/auth/register", "Kayıt ol; doğrulama e-postası gider", false, { firstName: "Elif", lastName: "Kaya", email: "elif@ogr.iu.edu.tr", password: "Sifre1234", role: "STUDENT", department: "İktisat", graduationYear: 2027, acceptTerms: true }],
+  ["post", "/api/auth/verify-email", "E-postayı doğrula (24 saat, tek kullanımlık)", false, { token: "e-postadaki kod" }],
+  ["post", "/api/auth/resend-verification", "Doğrulama bağlantısını yeniden gönder", false, { email: "elif@ogr.iu.edu.tr" }],
+  ["post", "/api/login", "Giriş (/api/auth/login ile aynı); 401 hatalı bilgi, 403 e-posta doğrulanmamış", false, { email: "elif@ogr.iu.edu.tr", password: "Sifre1234" }],
+  ["post", "/api/auth/login", "Giriş", false, { email: "elif@ogr.iu.edu.tr", password: "Sifre1234" }],
+  ["post", "/api/auth/logout", "Çıkış; token iptal edilir", true],
+  ["get", "/api/me", "Giriş yapan kullanıcı (/api/auth/me ile aynı)", true],
+  ["get", "/api/auth/me", "Giriş yapan kullanıcı", true],
+  ["patch", "/api/auth/me", "Kendi profilini güncelle", true, { headline: "Backend Developer" }],
+  ["post", "/api/auth/forgot-password", "Şifre sıfırlama bağlantısı iste", false, { email: "elif@ogr.iu.edu.tr" }],
+  ["post", "/api/auth/reset-password", "Yeni şifre belirle (30 dakika, tek kullanımlık)", false, { token: "e-postadaki kod", password: "YeniSifre2026" }],
+  ["get", "/api/jobs", "Açık ilanlar", false],
+  ["get", "/api/admin/statistics", "Sistem özeti (ADMIN)", true],
+  ["get", "/api/admin/users", "Kullanıcı listesi (ADMIN)", true],
+  ["patch", "/api/admin/users/{id}/role", "Rol değiştir (ADMIN)", true, { role: "ALUMNI" }],
+  ["patch", "/api/admin/users/{id}/verify", "Mezunu doğrula (ADMIN)", true, { isVerified: true }],
+  ["delete", "/api/admin/users/{id}", "Kullanıcıyı sil (ADMIN)", true],
+  ["get", "/api/admin/mail/status", "E-posta sağlayıcısı (ADMIN)", true],
+  ["post", "/api/admin/mail/test", "Test e-postası gönder (ADMIN)", true, { to: "test@ogr.iu.edu.tr" }],
+];
+
+function shortPaths() {
+  const paths: Record<string, any> = {};
+  for (const [method, path, summary, auth, body] of AUTH_AND_ADMIN) {
+    (paths[path] ??= {})[method] = {
+      tags: [path.startsWith("/api/admin") ? "Admin" : "Auth & Home"],
+      summary,
+      ...(auth ? { security: [{ bearerAuth: [] }] } : {}),
+      ...(path.includes("{id}") ? { parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }] } : {}),
+      ...(body ? { requestBody: { required: true, content: { "application/json": { schema: { type: "object" }, example: body } } } } : {}),
+      responses: { [path === "/api/auth/register" ? "201" : "200"]: { description: "Başarılı" }, ...(auth ? { "401": { description: "Giriş gerekli" } } : {}) },
+    };
+  }
+  return paths;
+}
+
 export const swaggerSpec = {
   openapi: "3.0.0",
   info: {
@@ -10,6 +49,7 @@ export const swaggerSpec = {
     },
   },
   servers: [
+    { url: "/", description: "Bu sunucu" },
     {
       url: "http://localhost:5001",
       description: "Yerel Geliştirme Sunucusu (Port 5001)",
@@ -54,6 +94,7 @@ export const swaggerSpec = {
     },
   ],
   paths: {
+    ...shortPaths(),
     // ------------------------------------------------------------------------
     // HEALTH ENDPOINT
     // ------------------------------------------------------------------------
@@ -638,6 +679,7 @@ export const swaggerSpec = {
     },
   },
   components: {
+    securitySchemes: { bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" } },
     schemas: {
       User: {
         type: "object",
@@ -752,7 +794,8 @@ export const swaggerSpec = {
       HealthResponse: {
         type: "object",
         properties: {
-          status: { type: "string", example: "healthy" },
+          status: { type: "string", enum: ["ok", "error"], example: "ok" },
+          checks: { type: "object", example: { database: { status: "ok" }, mail: { status: "ok", detail: "mailtrap" }, telegram: { status: "not configured" } } },
           service: { type: "string", example: "alumni-tracker-api" },
           timestamp: { type: "string", example: "2026-10-08T01:00:00.000Z" },
           uptime: {

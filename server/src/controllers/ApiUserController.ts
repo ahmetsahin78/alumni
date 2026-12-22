@@ -11,6 +11,7 @@
 import { Request, Response } from "express";
 import { userModel } from "../models/User.model";
 import { JobPostingModel } from "../models/JobPosting.model";
+import { AuthRequest } from "../middlewares/auth";
 
 export class ApiUserController {
   /**
@@ -72,10 +73,16 @@ export class ApiUserController {
       ? email.trim()
       : `${name.toLowerCase().replace(/\s+/g, ".")}@alumni.edu`;
 
+    if (await userModel.findByEmail(defaultEmail)) {
+      res.status(409).json({ error: "Bu e-posta ile kayıtlı bir kullanıcı var." });
+      return;
+    }
+
     const newUser = await userModel.create({
       name: name.trim(),
       email: defaultEmail,
-      role: role || "Alumni",
+      // Bu uç nokta herkese açık: istemci kendine Admin / Faculty rolü veremez
+      role: role === "Student" ? "Student" : "Alumni",
       graduationYear: Number(graduationYear),
       department: department ? department.trim() : "Genel",
       company: company ? company.trim() : undefined,
@@ -94,7 +101,7 @@ export class ApiUserController {
       return;
     }
 
-    const { name, email, role, graduationYear, department, company } = req.body;
+    const { name, email, graduationYear, department, company } = req.body;
 
     if (!name || typeof name !== "string" || !name.trim()) {
       res.status(400).json({ error: "'name' alanı zorunludur." });
@@ -106,10 +113,16 @@ export class ApiUserController {
       return;
     }
 
+    const current = await userModel.findById(id);
+    if (!current) {
+      res.status(404).json({ error: `ID: ${id} olan kullanıcı bulunamadı.` });
+      return;
+    }
+
     const updatedUser = await userModel.replace(id, {
       name: name.trim(),
       email: email ? email.trim() : `${name.toLowerCase().replace(/\s+/g, ".")}@alumni.edu`,
-      role: role || "Alumni",
+      role: current.role, // rol yalnızca PATCH /api/admin/users/:id/role ile değişir
       graduationYear: Number(graduationYear),
       department: department ? department.trim() : "Genel",
       company: company ? company.trim() : undefined,
@@ -138,7 +151,9 @@ export class ApiUserController {
       return;
     }
 
-    const patchedUser = await userModel.patch(id, req.body);
+    // Rol yalnızca PATCH /api/admin/users/:id/role ile değişir
+    const { role: _ignored, ...changes } = req.body;
+    const patchedUser = await userModel.patch(id, changes);
     if (!patchedUser) {
       res.status(404).json({ error: `ID: ${id} olan kullanıcı bulunamadı.` });
       return;
@@ -154,6 +169,11 @@ export class ApiUserController {
     const id = (req.params.id as string)?.trim();
     if (!id) {
       res.status(400).json({ error: "Geçersiz ID formatı." });
+      return;
+    }
+
+    if ((req as AuthRequest).user?.id === id) {
+      res.status(409).json({ error: "Yönetici kendi hesabını silemez." });
       return;
     }
 

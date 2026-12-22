@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { JobService } from "../services/job.service";
 import { AuthRequest } from "../middlewares/auth";
 import { JobType } from "@prisma/client";
+import { NotifyService } from "../services/notify/notify.service";
 
 export class JobController {
   static async listJobs(req: Request, res: Response, next: NextFunction) {
@@ -39,6 +40,7 @@ export class JobController {
     try {
       const authorId = req.user!.id;
       const job = await JobService.createJob(authorId, req.body);
+      void NotifyService.newJob(job);
       return res.status(201).json({
         success: true,
         message: "İş ilanı başarıyla yayınlandı.",
