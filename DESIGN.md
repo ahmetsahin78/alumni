@@ -154,7 +154,8 @@ Bu doküman, projedeki **her sayfanın** nasıl görüneceğini belirleyen kural
 
 | Sayfa | Ekranın tek sorusu | Düzen |
 | :--- | :--- | :--- |
-| **Ana sayfa** `/` (client) | "Ağda bu hafta ne oldu?" | Başlık satırı + KPI şeridi (mezun, açık ilan, mentor, yaklaşan etkinlik) + **mezuniyet yılı şeridi** (en büyük blok) + sağ sütun: yeni ilanlar ve yaklaşan etkinlik listesi |
+| **Karşılama** `/` (giriş yapmamış ziyaretçi) | "Burası ne, bana ne sağlar?" | Kabuksuz, tam genişlik. Dev kemer penceresi kaydırınca tüm ekrana açılır; kapı yerinde dururken 1890'lar, 1901, 1953 ve 2025 fotoğrafları geçer → mezuniyet yılı seçici (her kemer bir mezun) → canlı dizin, mentor, ilan ve etkinlik önizlemesi → üç adım → kapanış. Tek şekil: **kemer**. `components/landing/` |
+| **Ana sayfa** `/` (giriş yapan) | "Ağda bu hafta ne oldu?" | Başlık satırı + KPI şeridi (mezun, açık ilan, mentor, yaklaşan etkinlik) + **mezuniyet yılı şeridi** (en büyük blok) + sağ sütun: yeni ilanlar ve yaklaşan etkinlik listesi |
 | **Mezun dizini** `/alumni` | "Kimi arıyorum?" | Liste ekranı: arama + filtre çubuğu (bölüm, yıl, sektör), sayaç ("128 mezun"), rozetli kişi tablosu |
 | **Mezun profili** `/alumni/[id]` | "Bu kişi kim, nasıl ulaşırım?" | Detay: nesne başlık kartı (avatar, ad, unvan, şirket, eylemler) + sekmeler + 6 sütunluk ızgara (deneyim, eğitim, yetenekler) |
 | **Mentorluk** `/mentorship` | "Kim bana mentorluk yapabilir?" | Liste: mentor satırları + "Talep gönder" eylemi; kendi taleplerim sağ sütunda |

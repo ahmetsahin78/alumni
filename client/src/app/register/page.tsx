@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Mark from "@/components/Mark";
 import AuthAside from "@/components/AuthAside";
@@ -46,6 +46,12 @@ export default function RegisterPage() {
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(false);
+
+  // Karşılama sayfasında seçilen yıl: /register?yil=2005
+  useEffect(() => {
+    const year = new URLSearchParams(window.location.search).get("yil");
+    if (year && /^\d{4}$/.test(year)) setGraduationYear(year);
+  }, []);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -1,30 +1,13 @@
 "use client";
 
-/** Ana sayfa. Bütün sayılar ve listeler veritabanından gelir: GET /api/home */
+/** Ana sayfa: ziyaretçi karşılama sayfasını, giriş yapan "Ağda bu hafta" panosunu görür. Bütün sayılar ve listeler veritabanından gelir: GET /api/home */
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import Avatar from "@/components/Avatar";
+import Landing from "@/components/landing/Landing";
 import { api } from "@/lib/api";
-
-interface HomeData {
-  totalAlumni: number;
-  newThisWeek: number;
-  mentors: number;
-  openJobs: number;
-  newJobs: number;
-  eventCount: number;
-  cohorts: { year: number; total: number; fresh: number }[];
-  newMembers: {
-    id: string;
-    name: string | null;
-    department: string | null;
-    graduationYear: number | null;
-    company: string | null;
-    headline: string | null;
-  }[];
-  latestJobs: { id: number; title: string; company: string; location: string | null; createdAt: string }[];
-  events: { id: string; title: string; location: string; eventDate: string }[];
-}
+import { useIsGuest } from "@/lib/auth";
+import type { HomeData } from "@/lib/home";
 
 /** shortcut: yıl başına en fazla 20 kare çizilir (sayı yine tam yazar); mezun sayısı artınca çubuğa geç. */
 const MAX_SQUARES = 20;
@@ -41,6 +24,10 @@ function ago(iso: string) {
 const fmt = (n: number) => n.toLocaleString("tr-TR");
 
 export default function HomePage() {
+  return useIsGuest() ? <Landing /> : <Dashboard />;
+}
+
+function Dashboard() {
   const [data, setData] = useState<HomeData | null>(null);
   const [failed, setFailed] = useState(false);
 

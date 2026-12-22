@@ -17,6 +17,8 @@ A modern, comprehensive web platform designed for universities (such as Istanbul
 
 ## 🎨 Tasarım Sistemi (Hafta: Design)
 
+**Karşılama sayfası:** giriş yapmamış ziyaretçi `/` adresinde Beyazıt kapısının 1890'lardan 2025'e fotoğraflarıyla kaydırmalı bir sayfa görür (GSAP ScrollTrigger; `prefers-reduced-motion` açıksa sabit). Fotoğraflar Wikimedia Commons'tan, kaynak ve lisansları sayfanın altında yazar.
+
 Bu hafta **tüm sayfalar** tek bir tasarım sistemine geçirildi. Kurallar [DESIGN.md](./DESIGN.md), marka kimliği [brand.md](./brand.md) dosyasında.
 
 | | Eski | Yeni |

@@ -151,6 +151,17 @@ export function useAuth(): AuthState {
   return ctx;
 }
 
+/**
+ * Ziyaretçi mi? Sunucu çıktısı ziyaretçiye göredir; açılıştan sonra hâlâ "loading" ise
+ * kayıtlı bir token doğrulanıyordur, yani ziyaretçi değildir.
+ */
+export function useIsGuest(): boolean {
+  const { user, loading } = useAuth();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  return !user && (!loading || !mounted);
+}
+
 /** Rol bazlı ana sayfa: giriş ve kayıttan sonra kullanıcı buraya gider. */
 export function homeFor(role: Role): string {
   return role === "ADMIN" ? "/admin" : "/me";
