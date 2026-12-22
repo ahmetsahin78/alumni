@@ -91,6 +91,5 @@ jobs:
       - name: Type check
         run: npx tsc --noEmit
 
-      # next build, DM Sans yazı tipini Google Fonts'tan indirir; ağ anlık hata verirse bir kez daha dener
       - name: Build Next.js
-        run: npm run build || (sleep 10 && npm run build)
+        run: npm run build
