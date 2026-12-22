@@ -1,17 +1,16 @@
-# Referans 3: Notion (sıcak, form ağırlıklı arayüz)
+# Referans 3: Notion
 
-Kaynak: [awesome-design-md / notion](https://github.com/VoltAgent/awesome-design-md/blob/main/design-md/notion/DESIGN.md). Notion'ın resmî belgesi değil, topluluğun yaptığı bir çözümlemedir. Notlar kendi cümlelerimizdir.
+Site: [notion.com](https://www.notion.com/)
 
-**Yerleşim:** 4 px taban birimi, asıl adım 8 px. En geniş içerik 1280 px, kenar boşluğu 32 px.
+**Nasıl baktık:** Sitenin ana sayfasını 22 Aralık 2026'da tarayıcıda (780 px genişlikte) açtık; yazı, renk ve köşe değerlerini sayfadan okuduk. Ek okuma: [awesome-design-md / notion](https://github.com/VoltAgent/awesome-design-md/blob/main/design-md/notion/DESIGN.md) (resmî belge değil; oradaki mor düğme sitede yok, bugünkü ana düğme siyah).
 
-**Yazı:** Inter tabanlı tek aile. Metin 16 px ve 1.55 satır yüksekliği; küçük metin 13–14 px.
-
-**Renk:** Beyaz zemin, sıcak gri yüzey, sıcak tonlu çizgiler. Mor ana düğme, ayrı bir link mavisi ve çok sayıda pastel kart zemini.
-
-**Bileşenler:** Giriş alanı 44 px yüksekliğinde ve 8 px köşeli. Kart 12 px köşeli, 1 px çizgili. Tablolar da 1 px çizgiyle ayrılır.
-
-| Aldığımız | Almadığımız |
+| Ne gördük? | Değer |
 | :--- | :--- |
-| Formlarda rahat yükseklik, okunur satır aralığı | Mor ana düğme ve ikinci link rengi |
-| Açık pastel tonlar: yalnızca baş harf rozetlerinde | Pastel kart zeminleri: veri ekranında dikkat dağıtır |
-| İnce çizgili tablo | Süs çizimleri |
+| Yazı | Başlıkta Die Grotesk 64 px / 500, metin 16 px |
+| Renk | Beyaz zemin, siyah yazı; ikincil düğme sıcak açık gri `#f6f5f4` |
+| Düğme | Hap biçimli; bir dolu (siyah), yanında bir açık gri |
+
+| Ortak yönümüz | Bizde olmayan |
+| :--- | :--- |
+| Ekranda tek dolu düğme, yanında sakin ikincil düğme | Hap biçimli düğme: bizde 6 px köşe |
+| Bol beyaz alan, az renk | 64 px afiş başlığı ve videolu tanıtım |

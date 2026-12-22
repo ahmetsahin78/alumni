@@ -1,17 +1,16 @@
-# Referans 2: Linear (yoğun ürün arayüzü)
+# Referans 2: Linear
 
-Kaynak: [awesome-design-md / linear.app](https://github.com/VoltAgent/awesome-design-md/blob/main/design-md/linear.app/DESIGN.md). Linear'ın resmî belgesi değil, topluluğun yaptığı bir çözümlemedir. Notlar kendi cümlelerimizdir.
+Site: [linear.app](https://linear.app/)
 
-**Yerleşim:** 4 px taban birimi; içerik genişliği yaklaşık 1280 px. Kartlar masaüstünde 3, tablette 2, mobilde 1 sütun.
+**Nasıl baktık:** Sitenin ana sayfasını 22 Aralık 2026'da tarayıcıda (780 px genişlikte) açtık; yazı, renk ve köşe değerlerini sayfadan okuduk. Ek okuma: [awesome-design-md / linear.app](https://github.com/VoltAgent/awesome-design-md/blob/main/design-md/linear.app/DESIGN.md) (resmî belge değil).
 
-**Yazı:** Metin 14–16 px, düğme 14 px ve 500 ağırlık, başlıklar 600 ağırlık.
-
-**Renk:** Koyu zemin. Derinlik, birbirinden bir ton farklı yüzeylerle kurulur. Tek vurgu rengi (lavanta mavisi). Yazının üç kademesi var: ana, ikincil, soluk.
-
-**Bileşenler:** Düğme ve giriş alanı 8 px, kart 12 px köşe. İnce kenar çizgisi, gölge yok. Durumlar hap biçimli rozetle gösterilir.
-
-| Aldığımız | Almadığımız |
+| Ne gördük? | Değer |
 | :--- | :--- |
-| Yüzey merdiveni (`--ground`, `--surface`, `--raised`) | Varsayılan koyu tema: bizde seçenek |
-| Tek vurgu rengi ve onun açık tonları | Lavanta/mor vurgu: bizde Beyazıt mavisi |
-| Durum için hap rozetler | 80 px'e varan başlıklar |
+| Yazı | Inter; başlıklar 590, sekmeler 510 ağırlık |
+| Renk | Siyaha yakın zemin, `#f7f8f8` yazı; yüzeyler birbirinden bir ton açık, neredeyse renksiz |
+| Rozet ve sekme | Hap biçimli; durum ("In Progress") ve öncelik ("High") küçük rozetle yazılıyor, kenar 1 px |
+
+| Ortak yönümüz | Bizde olmayan |
+| :--- | :--- |
+| Yüzeyleri bir ton farkla ayırmak (`--ground`, `--surface`, `--raised`) | Varsayılan koyu tema: bizde seçenek |
+| Durum için küçük hap rozetler | Yazıların tek tek belirdiği açılış hareketi |

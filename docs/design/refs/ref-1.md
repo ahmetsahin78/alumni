@@ -1,17 +1,16 @@
-# Referans 1: IBM (Carbon tabanlı kurumsal arayüz)
+# Referans 1: IBM
 
-Kaynak: [awesome-design-md / ibm](https://github.com/VoltAgent/awesome-design-md/blob/main/design-md/ibm/DESIGN.md). Bu dosya IBM'in resmî belgesi değil, topluluğun yaptığı bir çözümlemedir. Notlar kendi cümlelerimizdir.
+Site: [ibm.com](https://www.ibm.com/)
 
-**Yerleşim:** 4 px taban birimi; boşluklar 4, 8, 12, 16, 24, 32, 48. Masaüstünde 16, tablette 8, mobilde 4 sütun.
+**Nasıl baktık:** Sitenin ana sayfasını 22 Aralık 2026'da tarayıcıda (780 px genişlikte) açtık; yazı, renk ve köşe değerlerini sayfadan okuduk. Ek okuma: [awesome-design-md / ibm](https://github.com/VoltAgent/awesome-design-md/blob/main/design-md/ibm/DESIGN.md) (resmî belge değil).
 
-**Yazı:** IBM Plex Sans. Metin 14 ve 16 px, açıklama 12 px. Küçük etiketler cümle düzeninde, büyük harfli değil.
-
-**Renk:** Beyaz zemin, açık gri yüzey, koyu gri yazı ve tek vurgu rengi (mavi). Yeşil, sarı ve kırmızı yalnızca durum bildirir.
-
-**Bileşenler:** Kartlar 1 px ince çizgiyle ayrılır, gölge yok. Köşeler tamamen düz (0 px). Dokunma alanı 48 px.
-
-| Aldığımız | Almadığımız |
+| Ne gördük? | Değer |
 | :--- | :--- |
-| Beyaz/gri zemin üstünde tek mavi | 0 px köşe: öğrenci ağı için fazla sert |
-| Gölge yerine 1 px çizgi | IBM Plex Sans: DM Sans kullanıyoruz |
-| Cümle düzeninde etiketler | İnce (300) dev başlıklar |
+| Yazı | IBM Plex Sans; metin 16 px, başlık yaklaşık 36 px ve ince (400) |
+| Renk | Beyaz zemin, `#161616` yazı, `#0f62fe` mavi düğme |
+| Düğme | Tamamen düz köşe (0 px), gölge yok, 14 px yazı |
+
+| Ortak yönümüz | Bizde olmayan |
+| :--- | :--- |
+| Beyaz zemin üstünde tek güçlü mavi | Düz köşeler: öğrenci ağı için fazla sert |
+| Gölgesiz düğme ve yüzeyler | Başlıktaki ve sohbet kutusundaki mavi-mor renk geçişi |

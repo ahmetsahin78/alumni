@@ -98,3 +98,15 @@ Renk bütçesi: bir ekranın en fazla %10'u renkli olur, büyük alanlar her zam
 - [ ] `alumnitrack.com.tr` / `alumnitrack.app` alan adı uygunluğu
 - [ ] Instagram, LinkedIn, X kullanıcı adı: `@alumnitrack_iu`
 - [ ] İstanbul Üniversitesi kurumsal kimlik birimiyle "İstanbul Üniversitesi" adının kullanım izni
+
+## 10. Örnek siteler
+
+Kendi tasarım ekibi olan üç gerçek ürün. Yapay zekayla üretilmiş ya da hazır şablon site seçilmedi.
+
+| Site | Bizde karşılığı | Bizde olmayan |
+| :--- | :--- | :--- |
+| [IBM](https://www.ibm.com/) | Beyaz zemin üstünde tek güçlü mavi, gölge yok | Düz köşe, mavi-mor renk geçişi |
+| [Linear](https://linear.app/) | Bir ton farkla ayrılan yüzeyler, küçük durum rozetleri | Varsayılan koyu tema |
+| [Notion](https://www.notion.com/) | Ekranda tek dolu düğme, bol beyaz alan | Dev başlık, hap biçimli düğme |
+
+Ayrıntılar: [docs/design/references.md](./docs/design/references.md)
