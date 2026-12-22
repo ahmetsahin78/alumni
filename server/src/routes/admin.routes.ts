@@ -12,6 +12,7 @@ router.get("/statistics", AdminController.getStatistics);
 router.get("/users", AdminController.listUsers);
 router.patch("/users/:id/role", AdminController.updateUserRole);
 router.patch("/users/:id/verify", AdminController.verifyUser);
+router.patch("/users/:id/approve-email", AdminController.approveEmail);
 router.delete("/users/:id", AdminController.deleteUser);
 router.get("/verifications", AdminController.getPendingUsers);
 router.get("/mail/status", AdminController.mailStatus);

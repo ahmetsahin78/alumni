@@ -253,7 +253,7 @@ Hata kodları: token yok / geçersiz / çıkış yapılmış → **401**, rol ye
 2. **E-posta:** benzersiz (`UNIQUE`), küçük harfe çevrilerek saklanır. Kayıtlı e-posta ile ikinci kayıt → **409**.
 3. **Giriş hatası:** "E-posta ya da şifre hatalı." — hangi alanın yanlış olduğu söylenmez.
 4. **Token:** JWT (HS256), 1 saat geçerli, içinde `id`, `email`, `role` ve benzersiz `jti`. Çıkışta (`POST /api/auth/logout`) `jti` iptal listesine alınır; aynı token tekrar kullanılırsa **401**.
-5. **E-posta doğrulama:** kayıttan sonra giriş için e-postadaki bağlantı gerekir. Şifre sıfırlama bağlantısını kullanmak da adresi doğrular.
+5. **E-posta doğrulama:** kayıttan sonra giriş için e-postadaki bağlantı gerekir. Şifre sıfırlama bağlantısını kullanmak da adresi doğrular. E-posta ulaşmazsa yönetici panelden elle onaylar.
 6. **Son yönetici korunur:** sistemde en az bir `ADMIN` kalmak zorundadır.
 7. **Silme:** kullanıcı silinince profili, ilanları, başvuruları ve diğer kayıtları `ON DELETE CASCADE` ile silinir (bkz. 7b Delete Rule).
 

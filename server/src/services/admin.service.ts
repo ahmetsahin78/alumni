@@ -100,6 +100,7 @@ export class AdminService {
   static async getPendingUsers() {
     return prisma.user.findMany({
       where: { isVerified: false },
+      omit: { passwordHash: true },
       include: {
         profile: true,
         academicHistories: true,
@@ -112,8 +113,21 @@ export class AdminService {
     return prisma.user.update({
       where: { id: userId },
       data: { isVerified },
+      omit: { passwordHash: true },
       include: { profile: true },
     });
+  }
+
+  /** E-postası ulaşmayan üye için elle onay. Zaten doğrulanmışsa tarih değişmez. */
+  static async approveEmail(userId: string) {
+    await prisma.user.updateMany({ where: { id: userId, emailVerifiedAt: null }, data: { emailVerifiedAt: new Date() } });
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, emailVerifiedAt: true } });
+    if (!user) {
+      const e: any = new Error("Kullanıcı bulunamadı.");
+      e.statusCode = 404;
+      throw e;
+    }
+    return user;
   }
 
   /** Yönetim paneli kullanıcı listesi: arama + rol filtresi */
@@ -138,6 +152,7 @@ export class AdminService {
         name: true,
         role: true,
         isVerified: true,
+        emailVerifiedAt: true,
         department: true,
         graduationYear: true,
         company: true,

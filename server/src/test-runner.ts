@@ -410,6 +410,20 @@ async function runCourseAssignmentTests() {
 
       const studentAdmin = await fetch(`${baseUrl}/api/admin/users`, authed(sessionToken, undefined, "GET"));
       assert(studentAdmin.status === 403, "STUDENT on /api/admin/users returns 403");
+
+      // Yönetici e-postayı elle onaylar
+      await prisma.user.update({ where: { id: applicantId! }, data: { emailVerifiedAt: null } });
+      const approveUrl = `${baseUrl}/api/admin/users/${applicantId}/approve-email`;
+      const selfApprove = await fetch(approveUrl, authed(sessionToken, undefined, "PATCH"));
+      const stillBlocked = await fetch(`${baseUrl}/api/login`, json({ email: applicantEmail, password: "Sifre1234" }));
+      assert(selfApprove.status === 403 && stillBlocked.status === 403, "Non-admin cannot approve an e-mail");
+      const approved = await fetch(approveUrl, authed(adminToken, undefined, "PATCH"));
+      const nowAllowed = await fetch(`${baseUrl}/api/login`, json({ email: applicantEmail, password: "Sifre1234" }));
+      assert(approved.status === 200 && nowAllowed.status === 200, "Admin approves the e-mail and the user can log in");
+      const approveMissing = await fetch(`${baseUrl}/api/admin/users/yok/approve-email`, authed(adminToken, undefined, "PATCH"));
+      assert(approveMissing.status === 404, "Approving an unknown user returns 404");
+      const verifyBody = await (await fetch(`${baseUrl}/api/admin/users/${applicantId}/verify`, authed(adminToken, { isVerified: true }, "PATCH"))).text();
+      assert(!verifyBody.includes("passwordHash"), "Admin verify response does not contain the password hash");
       const adminUsers = await fetch(
         `${baseUrl}/api/admin/users?search=${encodeURIComponent(applicantEmail)}`,
         authed(adminToken, undefined, "GET")

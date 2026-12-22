@@ -161,7 +161,7 @@ Kurallar:
 5. Yönetici olarak giriş yap → **Yönetim paneli → E-posta testi** → *Test e-postası gönder*. Rozet "Mailtrap bağlı" olmalı ve e-posta Mailtrap gelen kutusuna düşmeli.
 6. `/register` ile hesap aç: doğrulama e-postası Mailtrap'te görünür. Bağlantıya tıkla, sonra giriş yap. `/forgot-password` e-postası da aynı kutuya düşer.
 
-> Mailtrap'in test gelen kutusu e-postaları gerçek alıcıya **göndermez**; bu yüzden geliştirmede güvenlidir. `.env` dosyası `.gitignore` içindedir, şifreler repoya girmez.
+> Mailtrap'in test gelen kutusu e-postaları gerçek alıcıya **göndermez** (canlı sitede de). Yeni üyeyi yönetici açar: **Yönetim paneli → Kullanıcılar → E-postayı onayla**. `.env` dosyası `.gitignore` içindedir, şifreler repoya girmez.
 
 ### Telegram kurulumu (isteğe bağlı)
 
@@ -392,6 +392,7 @@ Client                                         Server
 | **GET** | `/api/admin/users?search=&role=` | 🔒 ADMIN | Kullanıcı listesi |
 | **PATCH** | `/api/admin/users/:id/role` | 🔒 ADMIN | `{ role }` → rol ver / al (`409` son yönetici) |
 | **PATCH** | `/api/admin/users/:id/verify` | 🔒 ADMIN | `{ isVerified }` → doğrula / kaldır |
+| **PATCH** | `/api/admin/users/:id/approve-email` | 🔒 ADMIN | E-postası ulaşmayan üyeyi elle onayla; üye giriş yapabilir |
 | **DELETE** | `/api/admin/users/:id` | 🔒 ADMIN | Kullanıcıyı sil (`409` kendini silemezsin) |
 | **GET** | `/api/admin/statistics`, `/api/admin/verifications` | 🔒 ADMIN | Panel özeti, doğrulama bekleyenler |
 

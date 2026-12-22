@@ -17,6 +17,7 @@ const AUTH_AND_ADMIN: [string, string, string, boolean, object?][] = [
   ["get", "/api/admin/users", "Kullanıcı listesi (ADMIN)", true],
   ["patch", "/api/admin/users/{id}/role", "Rol değiştir (ADMIN)", true, { role: "ALUMNI" }],
   ["patch", "/api/admin/users/{id}/verify", "Mezunu doğrula (ADMIN)", true, { isVerified: true }],
+  ["patch", "/api/admin/users/{id}/approve-email", "E-postayı elle onayla (ADMIN)", true],
   ["delete", "/api/admin/users/{id}", "Kullanıcıyı sil (ADMIN)", true],
   ["get", "/api/admin/mail/status", "E-posta sağlayıcısı (ADMIN)", true],
   ["post", "/api/admin/mail/test", "Test e-postası gönder (ADMIN)", true, { to: "test@ogr.iu.edu.tr" }],

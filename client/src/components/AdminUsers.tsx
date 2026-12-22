@@ -5,6 +5,7 @@
  *   GET    /api/admin/users?search=&role=
  *   PATCH  /api/admin/users/:id/role     { role }
  *   PATCH  /api/admin/users/:id/verify   { isVerified }
+ *   PATCH  /api/admin/users/:id/approve-email
  *   DELETE /api/admin/users/:id
  * Sunucu son yöneticinin rolünün düşürülmesini ve yöneticinin kendini silmesini 409 ile engeller.
  */
@@ -19,6 +20,7 @@ interface AdminUserRow {
   name: string | null;
   role: Role;
   isVerified: boolean;
+  emailVerifiedAt: string | null;
   department: string | null;
   graduationYear: number | null;
   createdAt: string;
@@ -190,7 +192,9 @@ export default function AdminUsers({ onChange }: { onChange?: () => void }) {
                         </select>
                       </td>
                       <td>
-                        {u.isVerified ? (
+                        {!u.emailVerifiedAt ? (
+                          <span className="pill-warning">E-posta onaysız</span>
+                        ) : u.isVerified ? (
                           <span className="pill-positive">Doğrulanmış</span>
                         ) : (
                           <span className="pill-warning">Bekliyor</span>
@@ -206,10 +210,12 @@ export default function AdminUsers({ onChange }: { onChange?: () => void }) {
                             className="btn-secondary btn-sm"
                             disabled={busy === u.id}
                             onClick={() =>
-                              act(u.id, () => api.patch(`/admin/users/${u.id}/verify`, { isVerified: !u.isVerified }), "Güncellendi.")
+                              u.emailVerifiedAt
+                                ? act(u.id, () => api.patch(`/admin/users/${u.id}/verify`, { isVerified: !u.isVerified }), "Güncellendi.")
+                                : act(u.id, () => api.patch(`/admin/users/${u.id}/approve-email`), "E-posta onaylandı.")
                             }
                           >
-                            {u.isVerified ? "Doğrulamayı kaldır" : "Doğrula"}
+                            {!u.emailVerifiedAt ? "E-postayı onayla" : u.isVerified ? "Doğrulamayı kaldır" : "Doğrula"}
                           </button>
                           <button
                             type="button"

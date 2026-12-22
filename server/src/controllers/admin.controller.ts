@@ -6,6 +6,7 @@
  *   GET    /api/admin/users?search=&role= -> kullanıcı listesi
  *   PATCH  /api/admin/users/:id/role      -> rol ver / al        (409 son yönetici)
  *   PATCH  /api/admin/users/:id/verify    -> doğrula / reddet
+ *   PATCH  /api/admin/users/:id/approve-email -> e-postayı elle onayla (404 kullanıcı yok)
  *   DELETE /api/admin/users/:id           -> kullanıcıyı sil      (kendini silemezsin)
  *   GET    /api/admin/verifications       -> doğrulama bekleyenler
  *   PATCH  /api/admin/verifications/:id   -> doğrula / reddet (eski uç nokta)
@@ -91,6 +92,15 @@ export class AdminController {
         message: `Kullanıcı ${isVerified ? "doğrulandı" : "doğrulaması kaldırıldı"}.`,
         data: updated,
       });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  static async approveEmail(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      const data = await AdminService.approveEmail(String(req.params.id));
+      return res.status(200).json({ success: true, message: `${data.email} onaylandı, artık giriş yapabilir.`, data });
     } catch (error) {
       return next(error);
     }
