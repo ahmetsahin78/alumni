@@ -3,9 +3,8 @@
 /**
  * Karşılama sayfası: giriş yapmamış ziyaretçinin gördüğü "/" (DESIGN.md §7).
  *
- * Fikir: Beyazıt kapısı yerinde durur, yıllar önünden geçer. Dört arşiv fotoğrafında kapının
- * kemeri aynı noktaya sabitlenir (Landing.module.css, .photo); kaydırdıkça yıl değişir.
- * Sayfadaki tek şekil kemerdir: pencere, düğme, fotoğraf çerçevesi ve "her kemer bir mezun".
+ * Sayfadaki tek şekil Beyazıt kapısının kemeridir: pencere, düğme, fotoğraf çerçevesi ve
+ * "her kemer bir mezun".
  * Sayılar GET /api/home'dan gelir; veri gelmezse sayfa sayısız çalışır.
  */
 import { useEffect, useRef, useState } from "react";
@@ -18,13 +17,6 @@ import ThemeToggle from "@/components/ThemeToggle";
 import { api } from "@/lib/api";
 import type { HomeData } from "@/lib/home";
 import s from "./Landing.module.css";
-
-const ERAS = [
-  { src: "/landing/kapi-1890.webp", w: 1860, h: 1350, year: "1890'lar", note: "Meydanda hindi sürüsü, bir köşede öküz arabası.", alt: "Beyazıt kapısı ve kulesi, 1890'lardan renklendirilmiş baskı" },
-  { src: "/landing/kapi-1901.webp", w: 1842, h: 1432, year: "1901", note: "Atlı arabalar kapının önünde yolcu bekliyor.", alt: "Atlı arabalar ve Beyazıt kapısı, 1901" },
-  { src: "/landing/kapi-1953.webp", w: 1920, h: 1268, year: "1953", note: "Kapının üstünde artık İstanbul Üniversitesi yazıyor.", alt: "Beyazıt kapısı ve bahçesi, 1953, siyah beyaz" },
-  { src: "/landing/kapi-2025.webp", w: 1920, h: 1536, year: "2025", note: "Bu kapıdan geçenler şimdi burada buluşuyor.", alt: "Beyazıt kapısı, 2025" },
-];
 
 /** Yıl seçicisinin yanında, seçilen yıla en yakın fotoğraf gösterilir. */
 const GATES = [
@@ -42,7 +34,6 @@ const STEPS = [
 
 const CREDITS = [
   ["Kapı, 1890'lar", "Photochrom Print Collection", "kamu malı", "https://commons.wikimedia.org/wiki/File:Seraskierat_(i.e.,_Seraskerat)_(War_Ministry),_Constantinople,_Turkey-LCCN2001699435.jpg"],
-  ["Kapı, 1901", "Hallwylska museet", "kamu malı", "https://commons.wikimedia.org/?curid=44812169"],
   ["Kapı, 1953", "Zdravko Pečar", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Istanbul_University_Gate.tif"],
   ["Kapı, 2007", "Danbury, Dsmurat", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Istanbul_University_cropped.JPG"],
   ["Kapı, 2010", "AwOiSoAk KaOsIoWa", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Istanbul_University_-_Main_gate.jpg"],
@@ -152,28 +143,7 @@ export default function Landing() {
 
     mm.add("(prefers-reduced-motion: no-preference)", () => {
       const q = gsap.utils.selector(el);
-      el.dataset.live = "";
-
-      // 1. Kemer tüm ekrana açılır, sonra kapı yerinde dururken yıllar değişir
-      const photos = q("[data-photo]");
-      const labels = q("[data-era]");
-      const tl = gsap.timeline({
-        defaults: { ease: "none" },
-        scrollTrigger: { trigger: q("[data-scene]"), start: "top top", end: "bottom bottom", scrub: true },
-      });
-      tl.to(q("[data-hero]"), { autoAlpha: 0, y: -60, duration: 0.4 }, 0)
-        .to(q("[data-window]"), { "--p": 1, duration: 1, ease: "power1.inOut" }, 0)
-        .fromTo(q("[data-door]"), { yPercent: 105 }, { yPercent: 0, duration: 0.35, ease: "power2.out" }, 0.75);
-      photos.forEach((photo, i) => {
-        const at = i === 0 ? 0 : 0.6 + i * 0.95;
-        tl.fromTo(photo, { scale: 1 }, { scale: [1.18, 1.3, 1.12, 1.06][i], duration: i === 0 ? 1.8 : 1.2 }, at);
-        if (i === 0) return;
-        tl.fromTo(photo, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.25 }, at)
-          .to(labels[i - 1], { autoAlpha: 0, y: -24, duration: 0.12 }, at)
-          .fromTo(labels[i], { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.13 }, at + 0.12);
-      });
-
-      // 2. Bölüm parçaları okuma sırasıyla gelir
+      // 1. Bölüm parçaları okuma sırasıyla gelir
       q("[data-group]").forEach((group) => {
         gsap.from(group.querySelectorAll("[data-in]"), {
           opacity: 0, y: 28, duration: 0.8, ease: "expo.out", stagger: 0.08,
@@ -185,15 +155,13 @@ export default function Landing() {
         scrollTrigger: { trigger: q("[data-arcade]"), start: "top 88%", once: true },
       });
 
-      // 3. Kemer içindeki fotoğraflar kaydırmayla hafifçe kayar
+      // 2. Kemer içindeki fotoğraflar kaydırmayla hafifçe kayar
       q("[data-drift]").forEach((img) => {
         gsap.fromTo(img, { yPercent: -5 }, {
           yPercent: 5, ease: "none",
           scrollTrigger: { trigger: img.parentElement, start: "top bottom", end: "bottom top", scrub: true },
         });
       });
-
-      return () => { delete el.dataset.live; };
     });
     return () => mm.revert();
   }, []);
@@ -206,56 +174,35 @@ export default function Landing() {
 
   return (
     <div ref={root} className={s.page}>
-      <section data-scene className={s.scene} aria-label="Beyazıt kapısı">
-        <div className={s.stage}>
-          <div data-window className={s.window}>
-            <div className={s.shift}>
-              {ERAS.map((e, i) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img key={e.year} data-photo src={e.src} width={e.w} height={e.h} alt={e.alt} className={`${s.photo} ${s[`era${i}`]}`} />
-              ))}
-            </div>
+      <section className={s.hero}>
+        <header className={s.bar}>
+          <Link href="/" className={s.brand}>
+            <Mark size={28} />
+            AlumniTrack
+          </Link>
+          <nav aria-label="Ana menü" className={s.links}>
+            <Link href="/alumni">Mezunlar</Link>
+            <Link href="/jobs">İlanlar</Link>
+            <Link href="/events">Etkinlikler</Link>
+          </nav>
+          <div className={s.account}>
+            <ThemeToggle />
+            <Link href="/login">Giriş yap</Link>
           </div>
-
-          <div data-hero className={s.hero}>
-            <header className={s.bar}>
-              <Link href="/" className={s.brand}>
-                <Mark size={28} />
-                AlumniTrack
-              </Link>
-              <nav aria-label="Ana menü" className={s.links}>
-                <Link href="/alumni">Mezunlar</Link>
-                <Link href="/jobs">İlanlar</Link>
-                <Link href="/events">Etkinlikler</Link>
-              </nav>
-              <div className={s.account}>
-                <ThemeToggle />
-                <Link href="/login">Giriş yap</Link>
-              </div>
-            </header>
-            <div className={s.heroText}>
-              <h1>
-                Beyazıt&apos;tan çıkan <br />
-                her yol burada kesişir.
-              </h1>
-              <p>
-                İstanbul Üniversitesi mezun ağı. Dönem arkadaşlarını bul, bir mezundan mentorluk iste, iş ilanlarına başvur.
-              </p>
-              <Link href="/register" className={s.doorButton}>Mezun ağına katıl</Link>
-            </div>
-          </div>
-
-          <div data-door className={s.door}>
-            <h2>Kapı yerinde, yıllar geçiyor</h2>
-            <div className={s.eras}>
-              {ERAS.map((e) => (
-                <div key={e.year} data-era className={s.era}>
-                  <p className={s.eraYear}>{e.year}</p>
-                  <p>{e.note}</p>
-                </div>
-              ))}
-            </div>
-          </div>
+        </header>
+        <div className={s.heroText}>
+          <h1>
+            Beyazıt&apos;tan çıkan <br />
+            her yol burada kesişir.
+          </h1>
+          <p>
+            İstanbul Üniversitesi mezun ağı. Dönem arkadaşlarını bul, bir mezundan mentorluk iste, iş ilanlarına başvur.
+          </p>
+          <Link href="/register" className={s.doorButton}>Mezun ağına katıl</Link>
+        </div>
+        <div className={s.heroArch}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/landing/kapi-1890.webp" width={1860} height={1350} alt="Beyazıt kapısı, 1890'lardan renklendirilmiş baskı" />
         </div>
       </section>
 

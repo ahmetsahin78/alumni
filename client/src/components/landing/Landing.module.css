@@ -19,40 +19,12 @@
   text-wrap: balance;
 }
 
-/* ---------- Sahne: kemer penceresi ---------- */
-.stage { position: relative; height: 100svh; min-height: 600px; overflow: hidden; background: var(--field); color: #fff; }
-.page[data-live] .scene { height: 480svh; }
-.page[data-live] .stage { position: sticky; top: 0; }
+/* ---------- Giriş ---------- */
+.hero { position: relative; height: 100svh; min-height: 600px; overflow: hidden; background: var(--field); color: #fff; }
+.heroArch { position: absolute; top: 13svh; right: 5vw; bottom: 0; width: 36vw; overflow: hidden; border-radius: var(--arch); }
+.heroArch img { width: 100%; height: 125%; margin-top: -6svh; object-fit: cover; object-position: 13% 50%; animation: settle 1.4s var(--expo); }
+@keyframes settle { from { transform: scale(1.1); } }
 
-/* --p: 0 = kemer penceresi, 1 = tüm ekran (GSAP sürer) */
-.window {
-  --p: 0;
-  --q: calc(1 - var(--p));
-  --ax: 28vw; /* kapı kemerinin ekrandaki sabit yeri */
-  --ay: 58svh;
-  position: absolute;
-  inset: 0;
-  clip-path: inset(calc(13svh * var(--q)) calc(5vw * var(--q)) 0 calc(59vw * var(--q)) round calc(18vw * var(--q)) calc(18vw * var(--q)) 0 0);
-}
-.shift { position: absolute; inset: 0; transform: translate(calc(49vw * var(--q)), calc(6svh * var(--q))); }
-
-/* Her fotoğrafta kemerin yeri (--fx, --fy) farklı; hepsi aynı ekran noktasına oturur */
-.photo {
-  position: absolute;
-  left: calc(var(--ax) - var(--fx) * var(--w));
-  top: calc(var(--ay) - var(--fy) * var(--w) * var(--r));
-  width: var(--w);
-  max-width: none;
-  height: auto;
-  transform-origin: calc(var(--fx) * 100%) calc(var(--fy) * 100%);
-}
-.era0 { --fx: 0.287; --fy: 0.479; --r: 0.726; --w: max(102vw, 170svh); }
-.era1 { --fx: 0.508; --fy: 0.51; --r: 0.777; --w: max(180vw, 190svh); }
-.era2 { --fx: 0.22; --fy: 0.46; --r: 0.66; --w: max(130vw, 194svh); }
-.era3 { --fx: 0.51; --fy: 0.755; --r: 0.8; --w: max(150vw, 218svh); }
-.page:not([data-live]) .photo:not(.era0) { visibility: hidden; }
-
-.hero { position: absolute; inset: 0; }
 .bar { display: flex; align-items: center; gap: 32px; padding: 20px var(--m); }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
 .brand svg { color: #fff; }
@@ -62,7 +34,7 @@
 .account button:hover { background: #12325c; color: #fff; }
 .bar a, .footer a, .textLink { text-underline-offset: 5px; }
 .bar a:hover, .footer a:hover { text-decoration: underline; }
-.page .stage :focus-visible, .close :focus-visible, .footer :focus-visible { outline-color: #fff; }
+.hero :focus-visible, .close :focus-visible, .footer :focus-visible { outline-color: #fff; }
 
 .heroText { position: absolute; left: var(--m); bottom: clamp(32px, 9svh, 96px); width: 55vw; }
 .heroText h1 { font-size: min(5.1vw, 11svh); font-weight: 700; line-height: 1; letter-spacing: -0.045em; white-space: nowrap; }
@@ -88,24 +60,6 @@
 .yearText .doorButton { background: var(--accent); color: #fff; }
 .yearText .doorButton:hover { background: var(--accent-hover); }
 :global(.dark) .yearText .doorButton { color: #0e1116; }
-
-.door {
-  position: absolute;
-  right: 5vw;
-  bottom: 0;
-  width: 32vw;
-  height: 66svh;
-  padding: clamp(70px, 14svh, 130px) 3vw 0;
-  border-radius: var(--arch);
-  background: var(--field);
-  text-align: center;
-}
-.page:not([data-live]) .door { display: none; }
-.door h2 { font-size: clamp(20px, 1.9vw, 30px); line-height: 1.15; letter-spacing: -0.02em; }
-.eras { position: relative; }
-.era { position: absolute; inset: 3svh 0 auto; }
-.era:not(:first-child) { visibility: hidden; }
-.eraYear { font-size: min(7vw, 15svh); font-weight: 700; line-height: 1; letter-spacing: -0.05em; margin-bottom: 2svh; white-space: nowrap; }
 
 /* ---------- Bölümler ---------- */
 .section { padding: clamp(88px, 11vw, 168px) var(--m); }
@@ -179,18 +133,12 @@
 @media (max-width: 767px) {
   .page { font-size: 16px; }
   .links { display: none; }
-  .window {
-    --ax: 50vw;
-    --ay: 40svh;
-    clip-path: inset(calc(52svh * var(--q)) calc(8vw * var(--q)) 0 calc(8vw * var(--q)) round calc(42vw * var(--q)) calc(42vw * var(--q)) 0 0);
-  }
-  .shift { transform: translate(0, calc(42svh * var(--q))); }
+  .heroArch { top: 52svh; right: 8vw; width: 84vw; }
+  .heroArch img { height: 140%; margin-top: -4svh; }
   .heroText { top: 84px; bottom: auto; width: auto; right: var(--m); }
   .heroText h1 { font-size: min(8.4vw, 6svh); }
   .heroText p { margin: 20px 0; }
   .doorButton { height: 56px; padding-inline: 28px; }
-  .door { left: 0; right: 0; width: auto; height: 46svh; padding: 10svh 32px 0; }
-  .eraYear { font-size: min(20vw, 10svh); }
   .yearGrid, .index, .close { grid-template-columns: minmax(0, 1fr); }
   .yearGrid { gap: 32px; }
   .yearPhoto { order: 2; }
